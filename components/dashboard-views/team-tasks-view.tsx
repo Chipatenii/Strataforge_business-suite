@@ -14,7 +14,7 @@ import { calculateTimeSpent } from "@/lib/time-utils"
 import { useRealtimeSubscription } from "@/hooks/use-realtime-subscription"
 
 // Roles that a VA can assign tasks to (must match the API route)
-const ASSIGNABLE_ROLES = ['team_member', 'developer', 'social_media_manager', 'book_keeper', 'marketing', 'sales', 'graphic_designer']
+const ASSIGNABLE_ROLES = ['team_member', 'developer', 'social_media_manager', 'book_keeper', 'marketing', 'sales', 'graphic_designer', 'virtual_assistant']
 
 interface TeamTasksViewProps {
     userId: string
