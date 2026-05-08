@@ -345,6 +345,17 @@ export async function PATCH(request: NextRequest) {
 
     const body = await request.json()
 
+    const approvalFields = new Set(["approval_status", "approved_by", "approved_at"])
+    if (userRole !== "admin") {
+      const attemptedFields = Object.keys(body)
+      if (attemptedFields.some((field) => approvalFields.has(field))) {
+        return NextResponse.json(
+          { error: "Forbidden: Only admins can update approval fields" },
+          { status: 403 }
+        )
+      }
+    }
+
     // Sanitize empty strings to null for UUID/FK fields
     if (body.assigned_to === '') body.assigned_to = null
     if (body.project_id === '') body.project_id = null

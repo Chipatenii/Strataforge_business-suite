@@ -4,6 +4,7 @@ import { useState, useCallback } from "react"
 import useSWR from "swr"
 import { Plus, CheckCircle, Clock, Pause, Play } from "lucide-react"
 import { Task, UserProfile, TimeLog } from "@/lib/types"
+import { normalizeTaskStatus } from "@/lib/task-status"
 import { createClient } from "@/lib/supabase/client"
 import { CreateSelfTaskModal } from "@/components/modals/create-self-task-modal"
 import { AdminCreateTaskModal } from "@/components/modals/admin-create-task-modal"
@@ -97,10 +98,10 @@ export function TeamTasksView({
     const normalize = (s?: string) => s?.toLowerCase().trim() || ""
 
     const filteredTasks = tasks.filter((task) => {
-        const status = normalize(task.status)
+        const status = normalizeTaskStatus(task.status)
         if (taskFilter === "all") return true
         if (taskFilter === "active") return status !== "completed"
-        if (taskFilter === "completed") return status === "completed"
+        if (taskFilter === "completed") return status === "completed" || status === "verified"
         return true
     })
 
@@ -227,10 +228,11 @@ export function TeamTasksView({
                 ) : (
                     filteredTasks.map((task) => {
                         const isTaskActive = activeTaskId === task.id
-                        const isActiveTab = normalize(task.status) !== "completed"
+                        const isActiveTab = normalizeTaskStatus(task.status) !== "completed" && normalizeTaskStatus(task.status) !== "verified"
                         const previousLogs = timeLogs.filter(l => l.task_id === task.id && l.clock_out)
                         const initialSeconds = previousLogs.reduce((acc, log) => acc + (log.duration_minutes || 0) * 60, 0)
                         const isPendingApproval = normalize(task.approval_status) === "pending"
+                        const isRejected = normalize(task.approval_status) === "rejected"
 
                         return (
                             <div
@@ -250,6 +252,11 @@ export function TeamTasksView({
                                             )}
                                         </div>
                                         <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">{task.description}</p>
+                                        {isRejected && (
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 mt-1 bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 text-[10px] rounded font-semibold uppercase tracking-wide">
+                                                Rejected
+                                            </span>
+                                        )}
                                         {task.is_self_created && isPendingApproval && (
                                             <button
                                                 onClick={(e) => {

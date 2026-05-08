@@ -122,6 +122,27 @@ export async function PATCH(request: NextRequest) {
             }
         }
 
+        const approvalFields = new Set(["approval_status", "approved_by", "approved_at"])
+        const assigneeFields = new Set(["assigned_to", "assignee_ids", "assigned_by", "created_by"])
+        const allowedForNonAdmin = new Set(["status", "completion_notes", "completed_at", "time_allocated"])
+
+        const attemptedFields = Object.keys(updates)
+        if (userRole !== "admin") {
+            if (attemptedFields.some((field) => approvalFields.has(field))) {
+                return NextResponse.json({ error: "Forbidden: Only admins can update approval fields" }, { status: 403 })
+            }
+            if (attemptedFields.some((field) => assigneeFields.has(field))) {
+                return NextResponse.json({ error: "Forbidden: Task reassignment is restricted to admins" }, { status: 403 })
+            }
+            const disallowedFields = attemptedFields.filter((field) => !allowedForNonAdmin.has(field))
+            if (disallowedFields.length > 0) {
+                return NextResponse.json(
+                    { error: `Forbidden: You can only update: ${Array.from(allowedForNonAdmin).join(", ")}` },
+                    { status: 403 }
+                )
+            }
+        }
+
         const { data, error } = await admin
             .from("tasks")
             .update(updates)

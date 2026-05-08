@@ -22,6 +22,7 @@ import { DailyCheckInView } from "@/components/dashboard-views/daily-checkin-vie
 import { ActivityFeed } from "@/components/dashboard-views/activity-feed"
 import { Timer } from "@/components/timer"
 import { Task, TimeLog, UserProfile } from "@/lib/types"
+import { normalizeTaskStatus } from "@/lib/task-status"
 import { DashboardShell, DashboardNavItem } from "./dashboard-shell"
 
 export function TeamMemberDashboard({
@@ -152,8 +153,11 @@ export function TeamMemberDashboard({
   // --- Personal stats ---
   const personalStats = useMemo(() => {
     const totalTasks = tasks.length
-    const isDone = (s?: string) => s === "completed" || s === "verified"
-    const activeTasks = tasks.filter(t => !isDone(t.status) && t.status !== "pending_approval").length
+    const isDone = (s?: string) => {
+      const normalized = normalizeTaskStatus(s)
+      return normalized === "completed" || normalized === "verified"
+    }
+    const activeTasks = tasks.filter(t => !isDone(t.status) && normalizeTaskStatus(t.status) !== "pending_approval").length
     const completedTasks = tasks.filter(t => isDone(t.status)).length
     const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0
     const todayHours = Math.round((todayMinutes / 60) * 10) / 10

@@ -45,6 +45,7 @@ export function MonthlyReports() {
   const [expandedUser, setExpandedUser] = useState<string | null>(null)
   const [topPerformer, setTopPerformer] = useState<TeamMemberReport | null>(null)
   const [leastProductive, setLeastProductive] = useState<TeamMemberReport | null>(null)
+  const [monthAttribution, setMonthAttribution] = useState<string | null>(null)
 
   const [isPayrollModalOpen, setIsPayrollModalOpen] = useState(false)
   const [memberToPay, setMemberToPay] = useState<{ id: string, name: string, estimatedPayroll: number } | null>(null)
@@ -62,11 +63,17 @@ export function MonthlyReports() {
         body: JSON.stringify({ startDate, endDate }),
       })
 
-      const { reports: fetchedReports, totalCompanyHours: totalHours, totalEstimatedPayroll: totalPayroll } = await response.json()
+      const {
+        reports: fetchedReports,
+        totalCompanyHours: totalHours,
+        totalEstimatedPayroll: totalPayroll,
+        monthAttribution: attribution,
+      } = await response.json()
 
       setReports(fetchedReports || [])
       setTotalCompanyHours(totalHours || 0)
       setTotalEstimatedPayroll(totalPayroll || 0)
+      setMonthAttribution(attribution || null)
 
       if (fetchedReports && fetchedReports.length > 0) {
         const top = fetchedReports.reduce((prev: TeamMemberReport, current: TeamMemberReport) =>
@@ -100,22 +107,23 @@ export function MonthlyReports() {
     const doc = new jsPDF()
     doc.text(`STRATAFORGE BUSINESS SUITE - MONTHLY REPORT`, 10, 10)
     doc.text(`Month: ${selectedMonth}`, 10, 20)
-    doc.text(`Generated: ${new Date().toLocaleDateString()}`, 10, 30)
+    doc.text(`Attribution: Time logs by clock-in date`, 10, 28)
+    doc.text(`Generated: ${new Date().toLocaleDateString()}`, 10, 36)
 
-    doc.text(`SUMMARY`, 10, 40)
-    doc.text(`================`, 10, 50)
-    doc.text(`Total Company Hours: ${totalCompanyHours} hours`, 10, 60)
-    doc.text(`Active Team Members: ${reports.filter((r) => r.days_worked > 0).length}`, 10, 70)
+    doc.text(`SUMMARY`, 10, 46)
+    doc.text(`================`, 10, 56)
+    doc.text(`Total Company Hours: ${totalCompanyHours} hours`, 10, 66)
+    doc.text(`Active Team Members: ${reports.filter((r) => r.days_worked > 0).length}`, 10, 76)
     doc.text(
       `Average Hours per Person: ${reports.length > 0 ? (Math.round((reports.reduce((acc, r) => acc + r.total_hours, 0) / reports.length) * 100) / 100).toFixed(2) : "0"} hours`,
       10,
-      80,
+      86,
     )
 
-    doc.text(`TEAM MEMBER DETAILS`, 10, 90)
-    doc.text(`================`, 10, 100)
+    doc.text(`TEAM MEMBER DETAILS`, 10, 96)
+    doc.text(`================`, 10, 106)
 
-    let y = 110
+    let y = 116
     reports.forEach((r) => {
       if (y > 250) {
         doc.addPage()
@@ -189,7 +197,9 @@ export function MonthlyReports() {
             </button>
             <div>
               <h1 className="text-2xl md:text-[28px] font-bold text-slate-900 dark:text-white tracking-tight">Monthly Reports</h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Team hours tracking</p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                Team hours tracking {monthAttribution ? "(based on time log clock-in)" : ""}
+              </p>
             </div>
           </div>
         </div>
@@ -205,6 +215,9 @@ export function MonthlyReports() {
               onChange={(e) => setSelectedMonth(e.target.value)}
               className="px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             />
+            <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+              Hours are attributed by time log clock-in date.
+            </p>
           </div>
           <button
             onClick={handleExportPDF}
