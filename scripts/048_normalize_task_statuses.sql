@@ -10,5 +10,6 @@ SET status = 'completed'
 WHERE status IN ('done', 'complete', 'finished');
 
 UPDATE public.tasks
-SET status = 'todo'
+SET approval_status = COALESCE(approval_status, 'approved'),
+    status = 'todo'
 WHERE status = 'approved';

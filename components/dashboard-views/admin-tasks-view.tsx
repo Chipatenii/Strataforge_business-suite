@@ -35,6 +35,9 @@ export function AdminTasksView({
 
     const normalize = (s?: string) => s?.toLowerCase().trim() || ""
 
+    const needsReview = (status: ReturnType<typeof normalizeTaskStatus>, approvalStatus: string) =>
+        status === "pending_approval" || approvalStatus === "pending" || status === "completed"
+
     const filteredTasks = tasks.filter((task) => {
         const status = normalizeTaskStatus(task.status)
         const approvalStatus = normalize(task.approval_status)
@@ -45,7 +48,7 @@ export function AdminTasksView({
         if (taskFilter === "all") return true
         if (taskFilter === "active") return status !== "completed" && status !== "verified" && status !== "pending_approval"
         if (taskFilter === "completed") return status === "completed" || status === "verified"
-        if (taskFilter === "review") return (status === "pending_approval" || approvalStatus === "pending" || status === "completed") && status !== "verified"
+        if (taskFilter === "review") return needsReview(status, approvalStatus) && status !== "verified"
         return true
     })
 
@@ -68,7 +71,7 @@ export function AdminTasksView({
     }).length
     const reviewCount = tasks.filter(t => {
         const status = normalizeTaskStatus(t.status)
-        return status === "pending_approval" || status === "completed" || normalize(t.approval_status) === "pending"
+        return needsReview(status, normalize(t.approval_status))
     }).length
 
     return (

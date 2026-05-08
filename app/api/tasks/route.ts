@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
-import { normalizeTaskStatus } from "@/lib/task-status"
+import { getTaskStatusFilters } from "@/lib/task-status"
 
 export async function GET(request: NextRequest) {
     try {
@@ -63,14 +63,7 @@ export async function GET(request: NextRequest) {
         // If Admin/VA and no assigneeId, they get all tasks (or we could enforce filtering, but "all" is useful for admin view)
 
         if (status) {
-            const normalized = normalizeTaskStatus(status)
-            const statusFilters =
-                normalized === "todo"
-                    ? ["todo", "pending"]
-                    : normalized === "completed"
-                        ? ["completed", "done", "complete", "finished"]
-                        : [normalized]
-            query = query.in("status", statusFilters)
+            query = query.in("status", getTaskStatusFilters(status))
         }
 
         const { data: tasks, error } = await query

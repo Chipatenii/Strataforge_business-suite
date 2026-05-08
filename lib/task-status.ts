@@ -60,3 +60,14 @@ export const STATUS_COLORS: Record<CanonicalTaskStatus, string> = {
     pending_approval: "bg-orange-100 text-orange-800",
     verified: "bg-purple-100 text-purple-800",
 }
+
+export function getTaskStatusFilters(status: string | null | undefined): string[] {
+    const normalized = normalizeTaskStatus(status)
+    if (normalized === "todo") {
+        return ["todo", "pending"]
+    }
+    if (normalized === "completed") {
+        return ["completed", "done", "complete", "finished"]
+    }
+    return [normalized]
+}

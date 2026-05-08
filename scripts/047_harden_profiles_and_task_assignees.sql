@@ -46,6 +46,7 @@ WITH CHECK (
       SELECT 1 FROM public.tasks t
       WHERE t.id = task_id AND t.created_by = auth.uid()
     )
+    -- Regular users cannot self-assign; only admins/VAs may assign themselves.
     AND user_id <> auth.uid()
   )
 );
