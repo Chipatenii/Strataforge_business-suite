@@ -25,7 +25,7 @@ export default async function DashboardPage() {
   const profileRole = profile?.role
   const normalizedEmail = user.email?.toLowerCase()
 
-  if (profileRole !== "client" && normalizedEmail && profileRole && SELF_SIGNUP_ROLES.has(profileRole)) {
+  if (profileRole !== "client" && normalizedEmail && SELF_SIGNUP_ROLES.has(profileRole)) {
     const { data: clientMatch } = await admin
       .from("clients")
       .select("id")
@@ -33,11 +33,15 @@ export default async function DashboardPage() {
       .maybeSingle()
 
     if (clientMatch?.id) {
-      await admin
+      const { error: updateError } = await admin
         .from("profiles")
         .update({ role: "client", client_id: clientMatch.id })
         .eq("id", user.id)
-      redirect("/client-portal")
+      if (updateError) {
+        console.error("Failed to update client profile role:", updateError)
+      } else {
+        redirect("/client-portal")
+      }
     }
   }
 
