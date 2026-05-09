@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
+import { getTaskStatusFilters } from "@/lib/task-status"
 
 export async function GET(request: NextRequest) {
     try {
@@ -62,7 +63,7 @@ export async function GET(request: NextRequest) {
         // If Admin/VA and no assigneeId, they get all tasks (or we could enforce filtering, but "all" is useful for admin view)
 
         if (status) {
-            query = query.eq("status", status)
+            query = query.in("status", getTaskStatusFilters(status))
         }
 
         const { data: tasks, error } = await query
@@ -119,6 +120,27 @@ export async function PATCH(request: NextRequest) {
             const { data: task } = await admin.from("tasks").select("assigned_to, created_by").eq("id", id).single()
             if (!task || (task.assigned_to !== user.id && task.created_by !== user.id)) {
                 return NextResponse.json({ error: "Forbidden: You can only update your own tasks" }, { status: 403 })
+            }
+        }
+
+        const approvalFields = new Set(["approval_status", "approved_by", "approved_at"])
+        const assigneeFields = new Set(["assigned_to", "assignee_ids", "assigned_by", "created_by"])
+        const allowedForNonAdmin = new Set(["status", "completion_notes", "completed_at", "time_allocated"])
+
+        const attemptedFields = Object.keys(updates)
+        if (userRole !== "admin") {
+            if (attemptedFields.some((field) => approvalFields.has(field))) {
+                return NextResponse.json({ error: "Forbidden: Only admins can update approval fields" }, { status: 403 })
+            }
+            if (attemptedFields.some((field) => assigneeFields.has(field))) {
+                return NextResponse.json({ error: "Forbidden: Task reassignment is restricted to admins" }, { status: 403 })
+            }
+            const disallowedFields = attemptedFields.filter((field) => !allowedForNonAdmin.has(field))
+            if (disallowedFields.length > 0) {
+                return NextResponse.json(
+                    { error: `Forbidden: You can only update: ${Array.from(allowedForNonAdmin).join(", ")}` },
+                    { status: 403 }
+                )
             }
         }
 

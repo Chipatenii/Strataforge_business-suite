@@ -108,6 +108,7 @@ export async function rejectTask(taskId: string) {
         .from("tasks")
         .update({
             approval_status: "rejected",
+            status: "todo",
             approved_by: user.id,
             approved_at: new Date().toISOString()
         })

@@ -2,6 +2,7 @@
 
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Task, UserProfile } from "@/lib/types"
+import { normalizeTaskStatus, STATUS_LABELS } from "@/lib/task-status"
 import { Calendar, Clock, User, Clipboard, CheckCircle2 } from "lucide-react"
 import { CommentsSection } from "@/components/ui/comments-section"
 import { formatDuration } from "@/lib/time-utils"
@@ -20,9 +21,12 @@ const PRIORITY_PILL: Record<string, string> = {
 }
 
 const STATUS_PILL: Record<string, string> = {
+    todo: "bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800/50 dark:text-slate-300 dark:border-slate-700",
     completed: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-900/50",
     verified: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-400 dark:border-emerald-900/50",
     in_progress: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-900/50",
+    blocked: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/30 dark:text-rose-400 dark:border-rose-900/50",
+    in_review: "bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-950/30 dark:text-yellow-400 dark:border-yellow-900/50",
     pending_approval: "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-900/50",
 }
 
@@ -38,14 +42,21 @@ export function TaskDetailModal({ open, task, members, onOpenChange }: TaskDetai
 
     const pill = (map: Record<string, string>, key: string) =>
         map[key?.toLowerCase()] || "bg-slate-50 text-slate-700 border-slate-200 dark:bg-slate-800/50 dark:text-slate-300 dark:border-slate-700"
+    const statusKey = normalizeTaskStatus(task.status)
+    const approvalStatus = task.approval_status?.toLowerCase() || ""
+    const isRejected = approvalStatus === "rejected"
+    const approverName = task.approved_by
+        ? members.find((m) => m.id === task.approved_by)?.full_name
+        : null
+    const approvedAt = task.approved_at ? new Date(task.approved_at) : null
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-[500px] rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <div className="flex items-center gap-2 mb-1">
-                        <span className={`px-2 py-0.5 rounded-full uppercase text-[10px] font-semibold border ${pill(STATUS_PILL, task.status)}`}>
-                            {task.status?.replace("_", " ")}
+                        <span className={`px-2 py-0.5 rounded-full uppercase text-[10px] font-semibold border ${pill(STATUS_PILL, statusKey)}`}>
+                            {STATUS_LABELS[statusKey]}
                         </span>
                         <span className={`px-2 py-0.5 rounded-full uppercase text-[10px] font-semibold border ${pill(PRIORITY_PILL, task.priority)}`}>
                             {task.priority}
@@ -57,6 +68,14 @@ export function TaskDetailModal({ open, task, members, onOpenChange }: TaskDetai
                 </DialogHeader>
 
                 <div className="space-y-5 pt-3">
+                    {isRejected && (
+                        <div className="rounded-lg border border-rose-200 dark:border-rose-900/40 bg-rose-50 dark:bg-rose-950/20 px-4 py-3 text-rose-700 dark:text-rose-300 text-sm">
+                            <p className="font-semibold uppercase text-[11px] tracking-wide">Rejected</p>
+                            <p className="mt-1">
+                                This task was rejected{approverName ? ` by ${approverName}` : ""}{approvedAt ? ` on ${approvedAt.toLocaleDateString()}` : ""}. Please revise and resubmit.
+                            </p>
+                        </div>
+                    )}
                     <div className="space-y-2">
                         <h4 className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 flex items-center gap-2">
                             <Clipboard className="w-3.5 h-3.5" /> Description
