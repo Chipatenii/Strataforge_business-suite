@@ -32,7 +32,6 @@ const LEGACY_STATUS_MAP: Record<string, CanonicalTaskStatus> = {
     "in_review": "in_review",
     "pending_approval": "pending_approval",
     "verified": "verified",
-    "completed": "completed",
 }
 
 export function normalizeTaskStatus(status: string | null | undefined): CanonicalTaskStatus {
