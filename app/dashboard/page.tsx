@@ -6,6 +6,8 @@ import { AdminDashboard } from "@/components/admin-dashboard"
 
 import { VADashboard } from "@/components/va-dashboard"
 
+const SELF_SIGNUP_ROLES = new Set(["developer", "graphic_designer", "social_media_manager"])
+
 export default async function DashboardPage() {
   const supabase = await createClient()
 
@@ -21,23 +23,21 @@ export default async function DashboardPage() {
   const admin = await createAdminClient()
   const { data: profile } = await admin.from("profiles").select("role, full_name, client_id").eq("id", user.id).single()
   const profileRole = profile?.role
+  const normalizedEmail = user.email?.toLowerCase()
 
-  if (profileRole !== "client" && user.email && profileRole) {
-    const selfSignupRoles = new Set(["developer", "graphic_designer", "social_media_manager"])
-    if (selfSignupRoles.has(profileRole)) {
-      const { data: clientMatch } = await admin
-        .from("clients")
-        .select("id")
-        .eq("email", user.email)
-        .maybeSingle()
+  if (profileRole !== "client" && normalizedEmail && profileRole && SELF_SIGNUP_ROLES.has(profileRole)) {
+    const { data: clientMatch } = await admin
+      .from("clients")
+      .select("id")
+      .ilike("email", normalizedEmail)
+      .maybeSingle()
 
-      if (clientMatch?.id) {
-        await admin
-          .from("profiles")
-          .update({ role: "client", client_id: clientMatch.id })
-          .eq("id", user.id)
-        redirect("/client-portal")
-      }
+    if (clientMatch?.id) {
+      await admin
+        .from("profiles")
+        .update({ role: "client", client_id: clientMatch.id })
+        .eq("id", user.id)
+      redirect("/client-portal")
     }
   }
 
