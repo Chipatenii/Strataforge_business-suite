@@ -3,6 +3,8 @@ import { redirect } from "next/navigation"
 import { Header } from "@/components/header"
 import { Cloud } from "lucide-react"
 import { FilesTabs } from "@/components/files-tabs"
+import { isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 export default async function FilesPage() {
     const supabase = await createClient()
@@ -25,7 +27,7 @@ export default async function FilesPage() {
         redirect("/client-portal")
     }
 
-    const isAdmin = profile?.role === "admin"
+    const isAdmin = isAdminRole(profile?.role as UserProfile["role"] | undefined)
 
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950 pb-20 md:pb-0 font-sans text-slate-900 dark:text-slate-100 selection:bg-emerald-500/30">

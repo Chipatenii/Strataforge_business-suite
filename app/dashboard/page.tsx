@@ -3,6 +3,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { redirect } from "next/navigation"
 import { TeamMemberDashboard } from "@/components/team-member-dashboard"
 import { AdminDashboard } from "@/components/admin-dashboard"
+import { hasPermission, isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 import { VADashboard } from "@/components/va-dashboard"
 
@@ -25,7 +27,7 @@ export default async function DashboardPage() {
   const profileRole = profile?.role
   const normalizedEmail = user.email?.toLowerCase()
 
-  if (profileRole !== "client" && normalizedEmail && SELF_SIGNUP_ROLES.has(profileRole)) {
+  if (profileRole !== "client" && normalizedEmail && profileRole && SELF_SIGNUP_ROLES.has(profileRole)) {
     const { data: clientMatch } = await admin
       .from("clients")
       .select("id")
@@ -60,10 +62,10 @@ export default async function DashboardPage() {
     )
   }
 
-  const isAdmin = profileRole === "admin"
-  const isBookKeeper = profileRole === "book_keeper"
+  const role = profileRole as UserProfile["role"] | undefined
+  const showAdminDashboard = isAdminRole(role) || hasPermission(role, "reports:finance")
 
-  return (isAdmin || isBookKeeper) ? (
+  return showAdminDashboard ? (
     <AdminDashboard
       userId={user.id}
       userName={profile?.full_name || "Admin"}

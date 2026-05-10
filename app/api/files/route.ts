@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
+import { isStaffRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 
 // GET files and folders. Optional parent_id to fetch specific folder contents.
@@ -21,7 +23,7 @@ export async function GET(request: NextRequest) {
       .eq("id", user.id)
       .single()
 
-    if (profile?.role === "client") {
+    if (!isStaffRole(profile?.role as UserProfile["role"] | undefined)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
@@ -71,7 +73,7 @@ export async function POST(request: NextRequest) {
       .eq("id", user.id)
       .single()
 
-    if (profile?.role === "client") {
+    if (!isStaffRole(profile?.role as UserProfile["role"] | undefined)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 

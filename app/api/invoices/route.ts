@@ -1,5 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission, type Permission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { generateDocumentNumber } from "@/lib/utils/document-numbers"
@@ -23,7 +25,7 @@ const createInvoiceSchema = z.object({
 
 const updateInvoiceSchema = createInvoiceSchema.partial()
 
-async function checkPermission(request: NextRequest) {
+async function checkPermission(_request: NextRequest, required: Permission) {
     try {
         const supabase = await createClient()
         const { data: { user } } = await supabase.auth.getUser()
@@ -32,7 +34,7 @@ async function checkPermission(request: NextRequest) {
         const admin = await createAdminClient()
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-        if (profile?.role !== 'admin' && profile?.role !== 'virtual_assistant') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, required)) {
             return { error: "Forbidden", status: 403 }
         }
         return { user }
@@ -43,7 +45,7 @@ async function checkPermission(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-    const perm = await checkPermission(request)
+    const perm = await checkPermission(request, "invoices:read")
     if (perm.error) return NextResponse.json({ error: perm.error }, { status: perm.status })
 
     try {
@@ -91,7 +93,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-    const perm = await checkPermission(request)
+    const perm = await checkPermission(request, "invoices:write")
     if (perm.error || !perm.user) return NextResponse.json({ error: perm.error || "Unauthorized" }, { status: perm.status || 401 })
 
     try {
@@ -183,7 +185,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-    const perm = await checkPermission(request)
+    const perm = await checkPermission(request, "invoices:write")
     if (perm.error) return NextResponse.json({ error: perm.error }, { status: perm.status })
 
     try {
@@ -270,7 +272,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-    const perm = await checkPermission(request)
+    const perm = await checkPermission(request, "invoices:write")
     if (perm.error) return NextResponse.json({ error: perm.error }, { status: perm.status })
 
     try {

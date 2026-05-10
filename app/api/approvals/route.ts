@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { logActivity } from "@/lib/audit"
+import { isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 
@@ -101,7 +103,7 @@ export async function PATCH(request: NextRequest) {
 
     const isAssignee = requestRecord.assigned_to_user_id === user.id
     const hasAssignedRole = requestRecord.assigned_role === userRole
-    const isAdmin = userRole === 'admin'
+    const isAdmin = isAdminRole(userRole as UserProfile["role"] | undefined)
 
     if (!isAssignee && !hasAssignedRole && !isAdmin) {
         return NextResponse.json({ error: "Forbidden: Not assigned to you" }, { status: 403 })

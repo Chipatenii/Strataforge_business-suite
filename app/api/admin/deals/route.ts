@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { createDealSchema } from "@/lib/schemas"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 
 export const dynamic = 'force-dynamic'
@@ -21,7 +23,7 @@ export async function GET() {
 
         // Allowed roles: admin, virtual_assistant (can see everything for now, or filter to assigned)
         // For now, allow admin and VAs to see the pipeline.
-        if (profile?.role !== 'admin' && profile?.role !== 'virtual_assistant') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "deals:write")) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
@@ -52,7 +54,7 @@ export async function POST(request: NextRequest) {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role !== 'admin' && profile?.role !== 'virtual_assistant') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "deals:write")) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
@@ -89,7 +91,7 @@ export async function PATCH(request: NextRequest) {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role !== 'admin' && profile?.role !== 'virtual_assistant') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "deals:write")) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
@@ -130,7 +132,7 @@ export async function DELETE(request: NextRequest) {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role !== 'admin') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "deals:delete")) {
             return NextResponse.json({ error: "Forbidden (Admin only)" }, { status: 403 })
         }
 

@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { addProjectMemberSchema } from "@/lib/schemas"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 import { getEmailForUser, sendProjectMemberEmail } from "@/lib/email"
 
@@ -19,7 +21,7 @@ export async function POST(
         const admin = await createAdminClient()
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-        if (profile?.role !== 'admin' && profile?.role !== 'virtual_assistant') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "projects:manage_members")) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
@@ -111,7 +113,7 @@ export async function DELETE(
         const admin = await createAdminClient()
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-        if (profile?.role !== 'admin') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "users:write")) {
             return NextResponse.json({ error: "Forbidden (Admin only)" }, { status: 403 })
         }
 

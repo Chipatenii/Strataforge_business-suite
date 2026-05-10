@@ -2,70 +2,102 @@ import { UserProfile } from "./types"
 
 export type Permission =
     | "clients:read" | "clients:write"
-    | "deals:read" | "deals:write"
-    | "quotes:read" | "quotes:write" | "quotes:send" | "quotes:accept"
-    | "projects:read" | "projects:write"
-    | "tasks:read" | "tasks:write" | "tasks:approve"
-    | "time_logs:read" | "time_logs:write" | "time_logs:approve"
+    | "deals:read" | "deals:write" | "deals:delete"
+    | "quotes:read" | "quotes:write" | "quotes:send" | "quotes:accept" | "quotes:delete"
+    | "projects:read" | "projects:write" | "projects:delete" | "projects:manage_members"
+    | "tasks:read" | "tasks:write" | "tasks:approve" | "tasks:delete"
+    | "time_logs:read" | "time_logs:read_all" | "time_logs:write" | "time_logs:approve"
     | "invoices:read" | "invoices:write" | "invoices:send" | "invoices:mark_paid"
-    | "payments:read" | "payments:write"
+    | "payments:read" | "payments:write" | "payments:delete"
     | "expenses:read" | "expenses:write" | "expenses:approve"
     | "meetings:read" | "meetings:write" | "meetings:approve"
     | "sops:read" | "sops:write"
     | "files:read" | "files:write"
     | "hr:read" | "hr:write"
+    | "time_off:read" | "time_off:write" | "time_off:approve"
+    | "onboarding:read" | "onboarding:write"
+    | "reviews:read" | "reviews:write"
     | "reports:read" | "reports:finance"
     | "accounting:read" | "accounting:write"
     | "audit:read"
     | "users:read" | "users:write"
+    | "members:invite" | "members:reset_password"
+    | "deliverables:read" | "deliverables:write" | "deliverables:delete" | "deliverables:bill"
+    | "comments:moderate"
+    | "notifications:write"
+    | "org:read" | "org:write"
+    | "integrations:read" | "integrations:write"
+    | "payroll:read" | "payroll:write" | "payroll:delete"
+    | "task_templates:write"
     | "dashboard:my_day"
+    | "system:admin"
 
 const ADMIN_PERMISSIONS: Permission[] = [
     "clients:read", "clients:write",
-    "deals:read", "deals:write",
-    "quotes:read", "quotes:write", "quotes:send", "quotes:accept",
-    "projects:read", "projects:write",
-    "tasks:read", "tasks:write", "tasks:approve",
-    "time_logs:read", "time_logs:write", "time_logs:approve",
+    "deals:read", "deals:write", "deals:delete",
+    "quotes:read", "quotes:write", "quotes:send", "quotes:accept", "quotes:delete",
+    "projects:read", "projects:write", "projects:delete", "projects:manage_members",
+    "tasks:read", "tasks:write", "tasks:approve", "tasks:delete",
+    "time_logs:read", "time_logs:read_all", "time_logs:write", "time_logs:approve",
     "invoices:read", "invoices:write", "invoices:send", "invoices:mark_paid",
-    "payments:read", "payments:write",
+    "payments:read", "payments:write", "payments:delete",
     "expenses:read", "expenses:write", "expenses:approve",
     "meetings:read", "meetings:write", "meetings:approve",
     "sops:read", "sops:write",
     "files:read", "files:write",
     "hr:read", "hr:write",
+    "time_off:read", "time_off:write", "time_off:approve",
+    "onboarding:read", "onboarding:write",
+    "reviews:read", "reviews:write",
     "reports:read", "reports:finance",
     "accounting:read", "accounting:write",
     "audit:read",
     "users:read", "users:write",
+    "members:invite", "members:reset_password",
+    "deliverables:read", "deliverables:write", "deliverables:delete", "deliverables:bill",
+    "comments:moderate",
+    "notifications:write",
+    "org:read", "org:write",
+    "integrations:read", "integrations:write",
+    "payroll:read", "payroll:write", "payroll:delete",
+    "task_templates:write",
+    "system:admin",
 ]
 
 const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
     owner: ADMIN_PERMISSIONS,
     admin: ADMIN_PERMISSIONS,
     book_keeper: [
-        "clients:read",
+        "clients:read", "clients:write",
         "deals:read",
-        "quotes:read",
+        "quotes:read", "quotes:write", "quotes:send",
         "projects:read",
         "invoices:read", "invoices:write", "invoices:send", "invoices:mark_paid",
         "payments:read", "payments:write",
         "expenses:read", "expenses:write", "expenses:approve",
+        "time_logs:read", "time_logs:read_all",
         "reports:read", "reports:finance",
         "accounting:read", "accounting:write",
+        "payroll:read", "payroll:write",
+        "org:read",
     ],
     virtual_assistant: [
         "reports:read",
         "clients:read", "clients:write",
         "deals:read", "deals:write",
         "quotes:read", "quotes:write", "quotes:send",
-        "projects:read",
-        "tasks:read",
+        "projects:read", "projects:write", "projects:manage_members",
+        "tasks:read", "tasks:write",
+        "deliverables:read", "deliverables:write", "deliverables:bill",
+        "task_templates:write",
         "meetings:read", "meetings:write",
-        "invoices:read", "invoices:send", // Can send reminders, cannot mark paid
+        "invoices:read", "invoices:write", "invoices:send", // Can send reminders, cannot mark paid
+        "payments:read",
         "sops:read", "sops:write",
         "files:read", "files:write",
         "hr:read",
+        "time_off:read", "time_off:approve",
+        "org:read",
     ],
     team_member: [
         "tasks:read", "tasks:write", // Own tasks
@@ -73,6 +105,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "meetings:read", // Own meetings
         "files:read", "files:write",
         "hr:read",
+        "time_off:read", "time_off:write",
         "dashboard:my_day",
     ],
     developer: [
@@ -83,6 +116,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "sops:read",
         "files:read", "files:write",
         "hr:read",
+        "time_off:read", "time_off:write",
         "dashboard:my_day",
     ],
     social_media_manager: [
@@ -93,6 +127,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "sops:read",
         "files:read", "files:write",
         "hr:read",
+        "time_off:read", "time_off:write",
         "dashboard:my_day",
     ],
     marketing: [
@@ -105,6 +140,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "sops:read",
         "files:read", "files:write",
         "hr:read",
+        "time_off:read", "time_off:write",
         "dashboard:my_day",
     ],
     sales: [
@@ -118,6 +154,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "sops:read",
         "files:read", "files:write",
         "hr:read",
+        "time_off:read", "time_off:write",
         "dashboard:my_day",
     ],
     graphic_designer: [
@@ -128,6 +165,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "sops:read",
         "files:read", "files:write",
         "hr:read",
+        "time_off:read", "time_off:write",
         "dashboard:my_day",
     ],
     client: [
@@ -137,7 +175,8 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
     ],
 }
 
-export function hasPermission(role: UserProfile["role"], permission: Permission): boolean {
+export function hasPermission(role: UserProfile["role"] | null | undefined, permission: Permission): boolean {
+    if (!role) return false
     return ROLE_PERMISSIONS[role]?.includes(permission) ?? false
 }
 
@@ -167,4 +206,15 @@ export function canAccessModule(role: UserProfile["role"], module: string): bool
     }
     const perm = modulePermissionMap[module]
     return perm ? hasPermission(role, perm) : false
+}
+
+// True for roles that have admin-equivalent access (admin, owner).
+// Use this only when the gate is "admin-only operation" with no finer permission semantics.
+export function isAdminRole(role: UserProfile["role"] | null | undefined): boolean {
+    return hasPermission(role, "system:admin")
+}
+
+// True for any non-client staff member (used to gate staff-only views/endpoints).
+export function isStaffRole(role: UserProfile["role"] | null | undefined): boolean {
+    return !!role && role !== "client"
 }

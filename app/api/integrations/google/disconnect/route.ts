@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextResponse } from "next/server"
 
 // POST /api/integrations/google/disconnect — admin removes connection
@@ -10,7 +12,7 @@ export async function POST() {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role !== "admin") {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "integrations:write")) {
             return NextResponse.json({ error: "Only admins can disconnect" }, { status: 403 })
         }
 

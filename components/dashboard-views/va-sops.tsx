@@ -9,9 +9,10 @@ import {
 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { SOP } from "@/lib/types"
+import { SOP, UserProfile } from "@/lib/types"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
+import { hasPermission } from "@/lib/permissions"
 
 const CATEGORIES = ["General", "HR", "Sales", "Tech", "Client Ops", "Finance", "Marketing", "Operations", "Other"] as const
 
@@ -212,7 +213,7 @@ export function VASOPs() {
         supabase.auth.getUser().then(({ data: { user } }) => {
             if (!user) return
             supabase.from("profiles").select("role").eq("id", user.id).single().then(({ data }) => {
-                setCanWrite(data?.role === "admin" || data?.role === "virtual_assistant")
+                setCanWrite(hasPermission(data?.role as UserProfile["role"] | undefined, "sops:write"))
             })
         })
     }, [supabase])

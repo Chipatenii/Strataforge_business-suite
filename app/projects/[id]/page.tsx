@@ -2,6 +2,8 @@ import { APP_NAME } from "@/lib/config"
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { ProjectDetailView } from "@/components/projects/project-detail-view"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
     const supabase = await createClient()
@@ -17,7 +19,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
 
-    const isPrivilegedRole = profile?.role === "admin" || profile?.role === "virtual_assistant" || profile?.role === "book_keeper"
+    const isPrivilegedRole = hasPermission(profile?.role as UserProfile["role"] | undefined, "projects:read")
 
     if (!isPrivilegedRole) {
         const { data: projectMember } = await supabase

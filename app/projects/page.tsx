@@ -2,6 +2,8 @@ import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { ProjectListView } from "@/components/projects/project-list-view"
 import { APP_NAME } from "@/lib/config"
+import { isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 export default async function ProjectsPage() {
     const supabase = await createClient()
@@ -16,7 +18,7 @@ export default async function ProjectsPage() {
 
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
 
-    if (profile?.role !== "admin") {
+    if (!isAdminRole(profile?.role as UserProfile["role"] | undefined)) {
         redirect("/dashboard")
     }
 

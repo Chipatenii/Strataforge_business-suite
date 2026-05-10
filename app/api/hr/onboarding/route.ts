@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextRequest, NextResponse } from "next/server"
 
 // GET /api/hr/onboarding — fetch onboarding tasks & user progress
@@ -68,7 +70,7 @@ export async function POST(request: NextRequest) {
 
         // Otherwise, creating a new global onboarding task (admin only)
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role !== "admin") {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "onboarding:write")) {
             return NextResponse.json({ error: "Admin access required" }, { status: 403 })
         }
 
@@ -102,7 +104,7 @@ export async function PATCH(request: NextRequest) {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role !== "admin") {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "onboarding:write")) {
             return NextResponse.json({ error: "Admin access required" }, { status: 403 })
         }
 
@@ -134,7 +136,7 @@ export async function DELETE(request: NextRequest) {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role !== "admin") {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "onboarding:write")) {
             return NextResponse.json({ error: "Admin access required" }, { status: 403 })
         }
 

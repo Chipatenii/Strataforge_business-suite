@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { createMeetingSchema } from "@/lib/schemas"
+import { isStaffRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 
 async function syncMeetingAttendees(
@@ -47,7 +49,7 @@ export async function GET() {
 
         // Check role — clients are excluded entirely; all internal staff see the full schedule.
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role === 'client') {
+        if (!isStaffRole(profile?.role as UserProfile["role"] | undefined)) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 

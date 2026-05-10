@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 
 export async function DELETE(
@@ -33,7 +35,7 @@ export async function DELETE(
       .single()
 
     // Only allow deletion if the user is the author or an admin
-    if (comment.author_user_id !== user.id && profile?.role !== "admin") {
+    if (comment.author_user_id !== user.id && !hasPermission(profile?.role as UserProfile["role"] | undefined, "comments:moderate")) {
       return NextResponse.json(
         { error: "You do not have permission to delete this comment" },
         { status: 403 }

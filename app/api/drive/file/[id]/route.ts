@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { driveGetMeta, getAccessToken } from "@/lib/google/drive"
+import { isStaffRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextRequest, NextResponse } from "next/server"
 
 // GET /api/drive/file/:id?download=1 — metadata by default; streams file bytes if ?download=1
@@ -10,7 +12,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role === "client") return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+        if (!isStaffRole(profile?.role as UserProfile["role"] | undefined)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
         const { id } = await params
         const { searchParams } = new URL(request.url)

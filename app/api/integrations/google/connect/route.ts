@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { buildAuthUrl } from "@/lib/google/drive"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextResponse } from "next/server"
 import crypto from "crypto"
 
@@ -11,7 +13,7 @@ export async function GET() {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role !== "admin") {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "integrations:write")) {
             return NextResponse.json({ error: "Only admins can connect Google Drive" }, { status: 403 })
         }
 

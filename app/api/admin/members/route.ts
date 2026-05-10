@@ -1,6 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
-import { hasPermission } from "@/lib/permissions"
+import { hasPermission, isStaffRole } from "@/lib/permissions"
 import { UserProfile } from "@/lib/types"
 import { NextResponse } from "next/server"
 
@@ -20,11 +20,11 @@ export async function GET() {
     // assignment, meeting attendees, project members, etc.). Clients and
     // anonymous users are blocked. Sensitive fields (hourly_rate) are
     // redacted for callers without the privileged users:read permission.
-    if (!profile || profile.role === "client") {
+    if (!isStaffRole(profile?.role as UserProfile["role"] | undefined)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
-    const canSeePay = hasPermission(profile.role as UserProfile["role"], "users:read")
+    const canSeePay = hasPermission(profile?.role as UserProfile["role"] | undefined, "users:read")
     const selectColumns = canSeePay
       ? "id, full_name, email, role, hourly_rate, created_at, avatar_url"
       : "id, full_name, email, role, created_at, avatar_url"

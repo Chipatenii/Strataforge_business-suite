@@ -1,5 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 
 import { updateMemberSchema } from "@/lib/schemas"
@@ -15,7 +17,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const admin = await createAdminClient()
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-    if (profile?.role !== 'admin') {
+    if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "users:write")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
@@ -43,7 +45,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     const admin = await createAdminClient()
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
-    if (profile?.role !== 'admin') {
+    if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "users:write")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
@@ -93,7 +95,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
 
     const admin = await createAdminClient()
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
-    if (profile?.role !== 'admin') return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "users:write")) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
     // Delete auth user first. If this fails, no partial state is left.
     const { error: authError } = await admin.auth.admin.deleteUser(memberId)

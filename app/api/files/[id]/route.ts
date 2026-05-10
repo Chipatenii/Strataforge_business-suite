@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
+import { isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 
 // DELETE a file or folder (Cascade happens at DB level for folders)
@@ -34,7 +36,7 @@ export async function DELETE(
     }
 
     // FIX: restrict to admin or the uploader; client role is implicitly excluded since they are never admin/owner of company files
-    const isAdmin = profile?.role === 'admin'
+    const isAdmin = isAdminRole(profile?.role as UserProfile["role"] | undefined)
     const isOwner = fileRecord.uploaded_by === user.id
 
     if (!isAdmin && !isOwner) {
@@ -106,7 +108,7 @@ export async function PATCH(
       return NextResponse.json({ error: "File or folder not found" }, { status: 404 })
     }
 
-    const isAdmin = profile?.role === 'admin'
+    const isAdmin = isAdminRole(profile?.role as UserProfile["role"] | undefined)
     const isOwner = fileRecord.uploaded_by === user.id
 
     if (!isAdmin && !isOwner) {

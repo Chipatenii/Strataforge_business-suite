@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { redirect } from "next/navigation"
 import { MonthlyReports } from "@/components/monthly-reports"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 export default async function ReportsPage() {
   const supabase = await createClient()
@@ -16,9 +18,7 @@ export default async function ReportsPage() {
   // Get user profile to check role
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
 
-  const isAdmin = profile?.role === "admin"
-
-  if (!isAdmin) {
+  if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "reports:read")) {
     redirect("/dashboard")
   }
 

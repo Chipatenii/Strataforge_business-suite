@@ -1,5 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextResponse } from "next/server"
 import { APP_CONFIG } from "@/lib/config/constants"
 
@@ -14,7 +16,7 @@ export async function GET() {
         const admin = await createAdminClient()
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-        if (!['admin', 'book_keeper'].includes(profile?.role)) {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "reports:finance")) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 

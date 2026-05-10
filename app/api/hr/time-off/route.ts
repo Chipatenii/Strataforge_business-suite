@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextRequest, NextResponse } from "next/server"
 
 // GET /api/hr/time-off — fetch time-off requests
@@ -11,8 +13,8 @@ export async function GET(request: NextRequest) {
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
         if (!profile) return NextResponse.json({ error: "Profile not found" }, { status: 404 })
 
-        const isAdmin = profile.role === "admin"
-        const isVA = profile.role === "virtual_assistant"
+        const role = profile.role as UserProfile["role"]
+        const canSeeAll = hasPermission(role, "time_off:approve")
 
         const { searchParams } = new URL(request.url)
         const statusFilter = searchParams.get("status")
@@ -22,8 +24,8 @@ export async function GET(request: NextRequest) {
             .select("*, user:profiles!time_off_requests_user_id_fkey(id, full_name, email, role, avatar_url), reviewer:profiles!time_off_requests_reviewed_by_fkey(id, full_name)")
             .order("created_at", { ascending: false })
 
-        // Non-admin/VA users only see their own
-        if (!isAdmin && !isVA) {
+        // Users without approve permission only see their own
+        if (!canSeeAll) {
             query = query.eq("user_id", user.id)
         }
 

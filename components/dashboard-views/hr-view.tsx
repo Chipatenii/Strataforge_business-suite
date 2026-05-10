@@ -6,6 +6,8 @@ import { Calendar, Star, ClipboardList } from "lucide-react"
 import { TimeOffTab } from "@/components/hr/time-off-tab"
 import { ReviewsTab } from "@/components/hr/reviews-tab"
 import { OnboardingTab } from "@/components/hr/onboarding-tab"
+import { isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 type HRTab = "time-off" | "reviews" | "onboarding"
 
@@ -16,7 +18,7 @@ const TABS: { id: HRTab; label: string; icon: React.ElementType }[] = [
 ]
 
 export function HRView({ userRole }: { userRole?: string }) {
-    const isAdmin = userRole === "admin"
+    const isAdmin = isAdminRole(userRole as UserProfile["role"] | undefined)
 
     const fetcher = (url: string) => fetch(url).then(res => res.json())
     const { data: membersRaw = [] } = useSWR(isAdmin ? "/api/admin/members" : null, fetcher)

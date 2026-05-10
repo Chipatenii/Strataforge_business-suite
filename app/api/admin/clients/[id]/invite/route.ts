@@ -1,5 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 
 export async function POST(
@@ -24,7 +26,7 @@ export async function POST(
       .eq("id", user.id)
       .single()
 
-    if (callerProfile?.role !== "admin") {
+    if (!hasPermission(callerProfile?.role as UserProfile["role"] | undefined, "members:invite")) {
       return NextResponse.json({ error: "Forbidden. Admins only." }, { status: 403 })
     }
 

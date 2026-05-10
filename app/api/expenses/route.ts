@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { createExpenseSchema } from "@/lib/schemas"
+import { hasPermission, isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { postExpense, reverseEntry } from "@/lib/ledger/post"
@@ -26,7 +28,7 @@ export async function GET() {
 
         // Check role
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
-        const isAdmin = profile?.role === 'admin'
+        const isAdmin = isAdminRole(profile?.role as UserProfile["role"] | undefined)
 
         let query = admin
             .from("expenses")
@@ -109,7 +111,7 @@ export async function PATCH(request: NextRequest) {
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
         const { data: existing } = await admin.from("expenses").select("submitted_by_user_id").eq("id", id).single()
 
-        if (profile?.role !== 'admin' && existing?.submitted_by_user_id !== user.id) {
+        if (!isAdminRole(profile?.role as UserProfile["role"] | undefined) && existing?.submitted_by_user_id !== user.id) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
@@ -133,7 +135,7 @@ export async function PATCH(request: NextRequest) {
             priorExpense?.status !== "Paid" &&
             !updatePayload.paid_at
         ) {
-            if (profile?.role !== "admin" && profile?.role !== "book_keeper") {
+            if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "expenses:approve")) {
                 return NextResponse.json({ error: "Only admin/bookkeeper can mark expenses Paid" }, { status: 403 })
             }
             updatePayload.paid_at = new Date().toISOString()
@@ -188,7 +190,7 @@ export async function DELETE(request: NextRequest) {
             .eq("id", id)
             .single()
 
-        if (profile?.role !== 'admin' && existing?.submitted_by_user_id !== user.id) {
+        if (!isAdminRole(profile?.role as UserProfile["role"] | undefined) && existing?.submitted_by_user_id !== user.id) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 

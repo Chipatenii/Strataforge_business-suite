@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextRequest, NextResponse } from "next/server"
 
 // GET /api/reports/financial — aggregate financial data
@@ -9,7 +11,7 @@ export async function GET(request: NextRequest) {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (!profile || !["admin", "book_keeper"].includes(profile.role)) {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "reports:finance")) {
             return NextResponse.json({ error: "Access restricted to finance roles" }, { status: 403 })
         }
 

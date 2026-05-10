@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { createAccountSchema, updateAccountSchema } from "@/lib/schemas"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextResponse, type NextRequest } from "next/server"
 
 export const dynamic = "force-dynamic"
@@ -12,11 +14,12 @@ async function authorize(required: "read" | "write") {
 
     const admin = await createAdminClient()
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
-    const writeRoles = ["admin", "book_keeper"]
-    const readRoles = [...writeRoles, "virtual_assistant"]
-    const allowed = required === "write" ? writeRoles : readRoles
+    const role = profile?.role as UserProfile["role"] | undefined
+    const ok = required === "write"
+        ? hasPermission(role, "accounting:write")
+        : hasPermission(role, "accounting:read") || role === "virtual_assistant"
 
-    if (!allowed.includes(profile?.role)) {
+    if (!ok) {
         return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }), admin: null, user: null }
     }
 

@@ -4,6 +4,8 @@ import { type NextRequest, NextResponse } from "next/server"
 import { APP_CONFIG } from "@/lib/config"
 import { createTaskSchema } from "@/lib/schemas"
 import { getEmailForUser, sendTaskAssignedEmail } from "@/lib/email"
+import { hasPermission, isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 // Roles a non-admin caller can assign tasks to (i.e. anyone non-admin).
 // Admins cannot be assigned tasks. VAs CAN be assigned tasks (by themselves,
@@ -62,8 +64,8 @@ export async function GET() {
       return tasks.map((t) => ({ ...t, assignee_ids: grouped.get(t.id) || [] }))
     }
 
-    if (userRole === 'admin') {
-      // Admin sees all tasks
+    if (isAdminRole(userRole as UserProfile["role"] | undefined)) {
+      // Admin/owner sees all tasks
       const { data: tasks, error } = await admin
         .from("tasks")
         .select("*")
@@ -137,7 +139,7 @@ export async function POST(request: NextRequest) {
     const userRole = profile?.role
 
     // Admin, VA, and Team members can create tasks now
-    if (userRole !== 'admin' && userRole !== 'virtual_assistant' && !ASSIGNABLE_ROLES.includes(userRole)) {
+    if (!hasPermission(userRole as UserProfile["role"] | undefined, "tasks:write")) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
@@ -229,7 +231,7 @@ export async function POST(request: NextRequest) {
     let finalAssignedTo = requestedAssigneeIds[0] ?? validation.data.assigned_to ?? null
     let finalAssigneeIds = requestedAssigneeIds
 
-    if (userRole === 'team_member' || (ASSIGNABLE_ROLES.includes(userRole) && userRole !== 'virtual_assistant')) {
+    if (!isAdminRole(userRole as UserProfile["role"] | undefined) && (userRole === 'team_member' || (ASSIGNABLE_ROLES.includes(userRole) && userRole !== 'virtual_assistant'))) {
       // Team members can only create tasks assigned to themselves
       finalAssignedTo = user.id
       finalAssigneeIds = [user.id]
@@ -253,7 +255,7 @@ export async function POST(request: NextRequest) {
       status: finalStatus,
       created_by: user.id,
       assigned_by: user.id, // Track who actually created/assigned it
-      approval_status: (userRole === 'virtual_assistant' || (!['admin', 'virtual_assistant'].includes(userRole))) ? 'pending' : 'auto_approved'
+      approval_status: (isAdminRole(userRole as UserProfile["role"] | undefined) ? 'auto_approved' : 'pending')
     }
 
     const { data: task, error } = await admin
@@ -346,7 +348,7 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json()
 
     const approvalFields = new Set(["approval_status", "approved_by", "approved_at"])
-    if (userRole !== "admin") {
+    if (!hasPermission(userRole as UserProfile["role"] | undefined, "tasks:approve")) {
       const attemptedFields = Object.keys(body)
       if (attemptedFields.some((field) => approvalFields.has(field))) {
         return NextResponse.json(
@@ -393,14 +395,14 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    if (userRole === 'admin') {
-      // Admin can assign to anyone except other admins
+    if (isAdminRole(userRole as UserProfile["role"] | undefined)) {
+      // Admin/owner can assign to anyone except other admins
       if (requestedAssigneeIds.length > 0) {
         const { data: newAssignees } = await admin
           .from("profiles")
           .select("id, role")
           .in("id", requestedAssigneeIds)
-        if ((newAssignees || []).some((a) => a.role === 'admin')) {
+        if ((newAssignees || []).some((a) => a.role === 'admin' || a.role === 'owner')) {
           return NextResponse.json(
             { error: "Tasks cannot be assigned to admins" },
             { status: 400 }
@@ -501,7 +503,7 @@ export async function PATCH(request: NextRequest) {
          ? existingTask.estimated_hours
          : 0
        const cap = Math.max(estimate * 3, 8)
-       const isPrivileged = userRole === 'admin' || userRole === 'virtual_assistant'
+       const isPrivileged = isAdminRole(userRole as UserProfile["role"] | undefined) || userRole === 'virtual_assistant'
        if (!isPrivileged && claimed > cap) {
          return NextResponse.json(
            {
@@ -521,7 +523,7 @@ export async function PATCH(request: NextRequest) {
     // change them (admin or VA-as-creator), make the primary `assigned_to`
     // match the first item in the list so the legacy column stays in sync.
     const callerCanReassign =
-      userRole === 'admin' ||
+      isAdminRole(userRole as UserProfile["role"] | undefined) ||
       (userRole === 'virtual_assistant' && existingTask.created_by === user.id)
     if (callerCanReassign && (assigneeIdsField || typeof body.assigned_to === "string")) {
       updateBody.assigned_to = requestedAssigneeIds[0] ?? null
@@ -620,7 +622,7 @@ export async function DELETE(request: NextRequest) {
     const admin = await createAdminClient()
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-    if (profile?.role !== 'admin') {
+    if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "tasks:delete")) {
       return NextResponse.json({ error: "Forbidden (Admin only)" }, { status: 403 })
     }
 

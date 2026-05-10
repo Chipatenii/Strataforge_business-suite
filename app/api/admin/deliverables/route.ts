@@ -1,5 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 
@@ -58,7 +60,7 @@ export async function POST(request: NextRequest) {
         const admin = await createAdminClient()
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-        if (profile?.role !== 'admin' && profile?.role !== 'virtual_assistant') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "deliverables:write")) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
@@ -130,7 +132,7 @@ export async function PATCH(request: NextRequest) {
         const admin = await createAdminClient()
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-        if (profile?.role !== 'admin' && profile?.role !== 'virtual_assistant') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "deliverables:write")) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
@@ -177,7 +179,7 @@ export async function DELETE(request: NextRequest) {
         const admin = await createAdminClient()
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-        if (profile?.role !== 'admin') {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "deliverables:delete")) {
             return NextResponse.json({ error: "Forbidden (Admin only)" }, { status: 403 })
         }
 

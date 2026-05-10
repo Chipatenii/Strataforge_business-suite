@@ -1,5 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission, isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 import { getTaskStatusFilters } from "@/lib/task-status"
 
@@ -34,9 +36,12 @@ export async function GET(request: NextRequest) {
             return (data || []).map((r) => r.task_id)
         }
 
+        const role = userRole as UserProfile["role"] | undefined
+        const canSeeAllTasks = isAdminRole(role) || role === 'virtual_assistant'
+
         // Security Check: Only Admin and VA can query other users' tasks
         if (assigneeId && assigneeId !== user.id) {
-            if (userRole !== 'admin' && userRole !== 'virtual_assistant') {
+            if (!canSeeAllTasks) {
                 return NextResponse.json({ error: "Forbidden: You can only view your own tasks" }, { status: 403 })
             }
             const extra = await taskIdsForUser(assigneeId)
@@ -45,7 +50,7 @@ export async function GET(request: NextRequest) {
                 ...(extra.length > 0 ? [`id.in.(${extra.join(",")})`] : []),
             ].join(",")
             query = query.or(orFilter)
-        } else if (!assigneeId && userRole !== 'admin' && userRole !== 'virtual_assistant') {
+        } else if (!assigneeId && !canSeeAllTasks) {
             const extra = await taskIdsForUser(user.id)
             const orFilter = [
                 `assigned_to.eq.${user.id}`,
@@ -116,7 +121,9 @@ export async function PATCH(request: NextRequest) {
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
         const userRole = profile?.role
 
-        if (userRole !== 'admin' && userRole !== 'virtual_assistant') {
+        const role = userRole as UserProfile["role"] | undefined
+        const canEditAnyTask = isAdminRole(role) || role === 'virtual_assistant'
+        if (!canEditAnyTask) {
             const { data: task } = await admin.from("tasks").select("assigned_to, created_by").eq("id", id).single()
             if (!task || (task.assigned_to !== user.id && task.created_by !== user.id)) {
                 return NextResponse.json({ error: "Forbidden: You can only update your own tasks" }, { status: 403 })
@@ -128,7 +135,7 @@ export async function PATCH(request: NextRequest) {
         const allowedForNonAdmin = new Set(["status", "completion_notes", "completed_at", "time_allocated"])
 
         const attemptedFields = Object.keys(updates)
-        if (userRole !== "admin") {
+        if (!hasPermission(role, "tasks:approve")) {
             if (attemptedFields.some((field) => approvalFields.has(field))) {
                 return NextResponse.json({ error: "Forbidden: Only admins can update approval fields" }, { status: 403 })
             }

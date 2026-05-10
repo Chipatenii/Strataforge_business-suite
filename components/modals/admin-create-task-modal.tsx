@@ -11,6 +11,8 @@ import { TaskStatus } from "@/lib/schemas"
 import { normalizeTaskStatus } from "@/lib/task-status"
 import { EstimatedTimeInput } from "@/components/ui/estimated-time-input"
 import { MultiUserSelect } from "@/components/ui/multi-user-select"
+import { isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 interface Member {
     id: string
@@ -144,7 +146,7 @@ export function AdminCreateTaskModal({ open, members, userId, userRole, taskToEd
         }
     }
 
-    const canReassign = userRole === "admin" || userRole === "virtual_assistant"
+    const canReassign = isAdminRole(userRole as UserProfile["role"] | undefined) || userRole === "virtual_assistant"
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>

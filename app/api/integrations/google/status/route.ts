@@ -1,5 +1,7 @@
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
+import { isStaffRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextResponse } from "next/server"
 
 // GET /api/integrations/google/status — returns whether Google Drive is connected (no secrets)
@@ -10,7 +12,7 @@ export async function GET() {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role === "client") return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+        if (!isStaffRole(profile?.role as UserProfile["role"] | undefined)) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
         const admin = await createAdminClient()
         const { data } = await admin

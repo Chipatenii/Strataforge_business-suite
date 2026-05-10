@@ -8,6 +8,8 @@ import { usePathname, useRouter } from "next/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { NotificationBell } from "@/components/notification-bell"
 import { ChatPanel } from "@/components/chat/chat-panel"
+import { isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 export function Header() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
@@ -33,7 +35,7 @@ export function Header() {
         .eq("id", user.id)
         .single()
 
-      setIsAdmin(profile?.role === "admin")
+      setIsAdmin(isAdminRole(profile?.role as UserProfile["role"] | undefined))
       setIsClient(profile?.role === "client")
     }
   }

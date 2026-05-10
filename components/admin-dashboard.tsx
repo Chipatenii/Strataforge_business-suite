@@ -25,6 +25,7 @@ import { DailyCheckInView } from "@/components/dashboard-views/daily-checkin-vie
 
 import { Task, UserProfile, Stats } from "@/lib/types"
 import { normalizeTaskStatus } from "@/lib/task-status"
+import { hasPermission } from "@/lib/permissions"
 import { VAFinance } from "@/components/dashboard-views/va-finance"
 
 import { ProjectListView } from "@/components/projects/project-list-view"
@@ -293,7 +294,7 @@ export function AdminDashboard({
     >
       {activeView === "sales" && <SalesView />}
       {activeView === "finance" && (
-        userRole === 'admin' || userRole === 'book_keeper' ? <FinanceView /> : <VAFinance userName={userName} userRole={userRole} />
+        hasPermission(userRole as UserProfile["role"], "reports:finance") ? <FinanceView /> : <VAFinance userName={userName} userRole={userRole} />
       )}{activeView === "projects" && (
         selectedProjectId ? (
           <ProjectDetailView projectId={selectedProjectId} onBack={() => setSelectedProjectId(null)} />

@@ -1,4 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
+import { hasPermission, isAdminRole } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextRequest, NextResponse } from "next/server"
 
 // PATCH /api/hr/time-off/[id] — approve/reject/cancel a request
@@ -25,14 +27,15 @@ export async function PATCH(
         }
 
         // Only admins/VAs can approve or reject
-        if ((status === "approved" || status === "rejected") && profile.role !== "admin" && profile.role !== "virtual_assistant") {
+        const role = profile.role as UserProfile["role"]
+        if ((status === "approved" || status === "rejected") && !hasPermission(role, "time_off:approve")) {
             return NextResponse.json({ error: "Only admins can approve or reject requests" }, { status: 403 })
         }
 
         // For cancellation, verify it's the requester's own request
         if (status === "cancelled") {
             const { data: existingRequest } = await supabase.from("time_off_requests").select("user_id").eq("id", id).single()
-            if (existingRequest?.user_id !== user.id && profile.role !== "admin") {
+            if (existingRequest?.user_id !== user.id && !isAdminRole(role)) {
                 return NextResponse.json({ error: "You can only cancel your own requests" }, { status: 403 })
             }
         }
@@ -76,7 +79,7 @@ export async function DELETE(
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-        if (profile?.role !== "admin") {
+        if (!isAdminRole(profile?.role as UserProfile["role"] | undefined)) {
             return NextResponse.json({ error: "Admin access required" }, { status: 403 })
         }
 

@@ -1,6 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { createClientSchema } from "@/lib/schemas"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 
 export async function GET() {
@@ -12,7 +14,7 @@ export async function GET() {
         const admin = await createAdminClient()
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
 
-        if (!['admin', 'virtual_assistant', 'book_keeper'].includes(profile?.role)) {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "clients:write")) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
@@ -40,7 +42,7 @@ export async function POST(request: NextRequest) {
         if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
         const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
-        if (!['admin', 'virtual_assistant', 'book_keeper'].includes(profile?.role)) {
+        if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "clients:write")) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
