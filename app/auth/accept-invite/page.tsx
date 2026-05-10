@@ -3,7 +3,7 @@
 import type React from "react"
 import { APP_NAME } from "@/lib/config"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useState, Suspense } from "react"
 import { CheckCircle2, AlertTriangle } from "lucide-react"
 
 interface InvitationPreview {
@@ -24,7 +24,7 @@ const ROLE_LABELS: Record<string, string> = {
   sales: "Sales",
 }
 
-export default function AcceptInvitePage() {
+function AcceptInviteContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const token = searchParams.get("token") ?? ""
@@ -233,5 +233,27 @@ export default function AcceptInvitePage() {
         </div>
       </div>
     </div>
+  )
+}
+
+export default function AcceptInvitePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+          <div className="w-full max-w-md">
+            <div className="rounded-xl border border-slate-200 bg-white p-8">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="w-10 h-10 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-bold text-xl">S</div>
+                <span className="text-lg font-semibold text-slate-900">{APP_NAME}</span>
+              </div>
+              <p className="text-sm text-slate-500">Verifying your invitation…</p>
+            </div>
+          </div>
+        </div>
+      }
+    >
+      <AcceptInviteContent />
+    </Suspense>
   )
 }
