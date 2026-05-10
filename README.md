@@ -161,11 +161,17 @@ The app will be available at `http://localhost:3000`.
 ### Database Setup
 
 All database migration scripts live in the [`scripts/`](scripts/) folder.
+The numbered migration chain is the canonical schema source. Apply
+`scripts/*.sql` in alphabetical order — the naming scheme guarantees that
+matches dependency order. Down scripts are kept under
+[`scripts/rollback/`](scripts/rollback/) and are not part of the apply chain.
 
-**Fresh deployment** — run the consolidated bundle against your Supabase project:
+**Fresh deployment:**
 
-```
-scripts/production_bundle.sql
+```bash
+for f in scripts/*.sql; do
+  psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$f" || exit 1
+done
 ```
 
 **Seeding an admin user:**
@@ -174,7 +180,8 @@ scripts/production_bundle.sql
 node scripts/seed-admin.js
 ```
 
-See [`scripts/DEPLOYMENT_GUIDE.md`](scripts/DEPLOYMENT_GUIDE.md) for incremental migration instructions if you are upgrading an existing database.
+See [`scripts/DEPLOYMENT_GUIDE.md`](scripts/DEPLOYMENT_GUIDE.md) for the full
+apply-order convention and rollback instructions.
 
 ---
 

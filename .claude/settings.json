@@ -3,7 +3,10 @@
     "allow": [
       "Bash(git fetch *)",
       "Bash(npm run *)",
-      "WebSearch"
+      "WebSearch",
+      "Bash(mkdir -p scripts/rollback)",
+      "Bash(git mv *)",
+      "mcp__claude_ai_Supabase__list_projects"
     ]
   }
 }

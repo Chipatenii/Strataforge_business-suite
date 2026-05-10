@@ -166,6 +166,62 @@ export async function sendTaskAssignedEmail(opts: {
 }
 
 // ---------------------------------------------------------------------------
+// Team Invitation
+// ---------------------------------------------------------------------------
+
+const ROLE_LABELS: Record<string, string> = {
+  admin: "Admin",
+  book_keeper: "Bookkeeper",
+  virtual_assistant: "Virtual Assistant",
+  developer: "Developer",
+  social_media_manager: "Social Media Manager",
+  graphic_designer: "Graphic Designer",
+  marketing: "Marketing",
+  sales: "Sales",
+}
+
+export async function sendInvitationEmail(opts: {
+  to: string
+  inviterName: string | null
+  organizationName: string
+  role: string
+  acceptUrl: string
+  expiresAt: Date
+}): Promise<SendResult> {
+  const roleLabel = ROLE_LABELS[opts.role] ?? opts.role
+  const inviterLine = opts.inviterName
+    ? `<p>${opts.inviterName} has invited you to join <strong>${opts.organizationName}</strong> on ${APP_CONFIG.shortName}.</p>`
+    : `<p>You've been invited to join <strong>${opts.organizationName}</strong> on ${APP_CONFIG.shortName}.</p>`
+
+  const expiresLine = opts.expiresAt.toLocaleString("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  })
+
+  const html = baseLayout(`
+    ${inviterLine}
+    <div class="highlight">
+      <strong>Role:</strong> ${roleLabel}
+    </div>
+    <p>Click the button below to set up your account. This invitation expires on <strong>${expiresLine}</strong>.</p>
+    <p style="text-align:center;margin:28px 0;">
+      <a href="${opts.acceptUrl}"
+         style="display:inline-block;padding:12px 24px;background:#047857;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:600;">
+        Accept invitation
+      </a>
+    </p>
+    <p style="font-size:13px;color:#71717a;">If the button doesn't work, paste this link into your browser:<br/><code style="word-break:break-all;">${opts.acceptUrl}</code></p>
+    <p style="font-size:13px;color:#71717a;">If you weren't expecting this invitation, you can safely ignore this email.</p>
+  `)
+
+  return sendEmail(
+    opts.to,
+    `You're invited to join ${opts.organizationName} on ${APP_CONFIG.shortName}`,
+    html,
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Added to Project
 // ---------------------------------------------------------------------------
 

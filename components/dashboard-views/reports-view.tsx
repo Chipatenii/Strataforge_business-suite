@@ -238,7 +238,6 @@ function FinancialReports() {
 
 function WorkforceReports() {
     const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7))
-    const [orgSettings, setOrgSettings] = useState<Partial<OrganizationSettings>>({})
 
     // Payroll Modal State
     const [isPayrollModalOpen, setIsPayrollModalOpen] = useState(false)
@@ -251,7 +250,7 @@ function WorkforceReports() {
     }).then(r => r.json())
     const orgFetcher = (url: string) => fetch(url).then((r: Response) => r.ok ? r.json() : {})
 
-    const { data: orgSettingsData = {} } = useSWR<Partial<OrganizationSettings>>("/api/organization", orgFetcher)
+    const { data: orgSettings } = useSWR<Partial<OrganizationSettings>>("/api/organization", orgFetcher)
 
     const [year, month] = selectedMonth.split("-")
     const startDate = `${year}-${month}-01`
@@ -291,10 +290,6 @@ function WorkforceReports() {
         }
     }, [reports])
 
-    useEffect(() => {
-        setOrgSettings(orgSettingsData)
-    }, [orgSettingsData])
-
     // Real-time subscriptions
     useRealtimeSubscription("tasks", loadReports)
     useRealtimeSubscription("time_logs", loadReports)
@@ -305,7 +300,7 @@ function WorkforceReports() {
             totalHours: totalCompanyHours,
             teamCount: reports.filter((r: any) => r.days_worked > 0).length,
             reports: reports
-        }, orgSettings)
+        }, orgSettings ?? {})
     }
 
     if (loading) {

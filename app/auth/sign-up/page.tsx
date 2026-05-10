@@ -5,14 +5,14 @@ import { APP_NAME } from "@/lib/config"
 import { createClient } from "@/lib/supabase/client"
 import { useRouter } from "next/navigation"
 import { useState } from "react"
-import { CheckCircle2, ChevronDown } from "lucide-react"
+import { CheckCircle2 } from "lucide-react"
 
 export default function SignUpPage() {
   const [fullName, setFullName] = useState("")
+  const [businessName, setBusinessName] = useState("")
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
-  const [role, setRole] = useState("developer")
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
@@ -28,13 +28,15 @@ export default function SignUpPage() {
       setIsLoading(false)
       return
     }
+    if (!businessName.trim()) {
+      setError("Business name is required")
+      setIsLoading(false)
+      return
+    }
 
     try {
-      // Only allow safe, low-privilege roles at self-registration.
-      // Elevated roles (virtual_assistant, book_keeper, etc.) must be assigned by an admin.
-      const ALLOWED_SELF_SIGNUP_ROLES = ["developer", "graphic_designer", "social_media_manager"]
-      const safeRole = ALLOWED_SELF_SIGNUP_ROLES.includes(role) ? role : "developer"
-
+      // Owner signup path: the DB trigger reads `signup_business_name` and
+      // creates organizations + memberships(owner) atomically.
       const { error } = await supabase.auth.signUp({
         email,
         password,
@@ -42,8 +44,7 @@ export default function SignUpPage() {
           emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL || `${window.location.origin}/dashboard`,
           data: {
             full_name: fullName,
-            role: safeRole,
-            requested_role: role,
+            signup_business_name: businessName.trim(),
           },
         },
       })
@@ -61,7 +62,6 @@ export default function SignUpPage() {
 
   return (
     <div className="min-h-screen bg-white flex flex-col lg:flex-row">
-      {/* ═══ Left Brand Panel ═══ */}
       <aside className="relative hidden lg:flex lg:w-[44%] xl:w-[40%] bg-emerald-700 text-white flex-col justify-between p-12 xl:p-16 overflow-hidden">
         <div className="absolute inset-0 opacity-10 pointer-events-none">
           <div className="absolute -top-24 -right-24 w-96 h-96 bg-emerald-400 rounded-full blur-3xl" />
@@ -78,19 +78,19 @@ export default function SignUpPage() {
         <div className="relative z-10 space-y-8 max-w-md">
           <div>
             <h2 className="text-4xl xl:text-5xl font-bold leading-tight tracking-tight mb-4">
-              Join the team.
+              Run your business.
             </h2>
             <p className="text-emerald-50/90 text-lg leading-relaxed">
-              Get set up in under a minute. Track your tasks, log your hours, and stay in the loop — from anywhere.
+              Set up your workspace in under a minute. Invite your team afterwards from inside the app.
             </p>
           </div>
 
           <ul className="space-y-3 text-emerald-50">
             {[
+              "End-to-end accounting & invoicing",
+              "Tax & compliance built for Zambia",
               "Live task assignments & reviews",
-              "Built-in time tracking",
-              "Team check-ins and status",
-              "Secure role-based access",
+              "Secure role-based access for your team",
             ].map((item) => (
               <li key={item} className="flex items-center gap-3">
                 <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-200" />
@@ -105,10 +105,8 @@ export default function SignUpPage() {
         </p>
       </aside>
 
-      {/* ═══ Right Form Panel ═══ */}
       <main className="flex-1 flex items-center justify-center p-6 sm:p-10 bg-white">
         <div className="w-full max-w-md">
-          {/* Mobile brand */}
           <div className="lg:hidden mb-8 flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-bold text-xl">
               S
@@ -117,14 +115,14 @@ export default function SignUpPage() {
           </div>
 
           <div className="mb-8">
-            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Create your account</h1>
-            <p className="text-slate-500 mt-2">Takes less than a minute to get started.</p>
+            <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Create your workspace</h1>
+            <p className="text-slate-500 mt-2">You'll be the owner. Invite your team from inside the app.</p>
           </div>
 
           <form onSubmit={handleSignUp} className="space-y-5">
             <div>
               <label htmlFor="fullName" className="block text-sm font-medium text-slate-700 mb-1.5">
-                Full name
+                Your full name
               </label>
               <input
                 id="fullName"
@@ -135,6 +133,22 @@ export default function SignUpPage() {
                 className={inputClass}
                 placeholder="Jane Mwansa"
                 autoComplete="name"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="businessName" className="block text-sm font-medium text-slate-700 mb-1.5">
+                Business name
+              </label>
+              <input
+                id="businessName"
+                type="text"
+                value={businessName}
+                onChange={(e) => setBusinessName(e.target.value)}
+                required
+                className={inputClass}
+                placeholder="Mwansa & Co."
+                autoComplete="organization"
               />
             </div>
 
@@ -165,6 +179,7 @@ export default function SignUpPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
+                  minLength={8}
                   className={inputClass}
                   placeholder="••••••••"
                   autoComplete="new-password"
@@ -180,6 +195,7 @@ export default function SignUpPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
+                  minLength={8}
                   className={inputClass}
                   placeholder="••••••••"
                   autoComplete="new-password"
@@ -187,27 +203,10 @@ export default function SignUpPage() {
               </div>
             </div>
 
-            <div>
-              <label htmlFor="role" className="block text-sm font-medium text-slate-700 mb-1.5">
-                Role
-              </label>
-              <div className="relative">
-                <select
-                  id="role"
-                  value={role}
-                  onChange={(e) => setRole(e.target.value)}
-                  className={`${inputClass} appearance-none cursor-pointer pr-10`}
-                >
-                  <option value="developer">Developer</option>
-                  <option value="graphic_designer">Graphic Designer</option>
-                  <option value="social_media_manager">Social Media Manager</option>
-                </select>
-                <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
-              </div>
-              <p className="text-xs text-slate-500 mt-1.5">
-                Virtual Assistant, Bookkeeper, Sales &amp; Marketing roles are assigned by an admin after sign-up.
-              </p>
-            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Team members (Bookkeeper, Developer, Virtual Assistant, etc.) join by invitation only — send them from{" "}
+              <span className="font-medium text-slate-700">Settings → Members</span> after you sign in.
+            </p>
 
             {error && (
               <div className="p-3 rounded-lg bg-rose-50 border border-rose-200">
@@ -223,10 +222,10 @@ export default function SignUpPage() {
               {isLoading ? (
                 <>
                   <div className="animate-spin rounded-full h-4 w-4 border-2 border-white border-t-transparent" />
-                  Creating account...
+                  Creating workspace...
                 </>
               ) : (
-                "Create account"
+                "Create workspace"
               )}
             </button>
 

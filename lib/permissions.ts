@@ -20,26 +20,29 @@ export type Permission =
     | "users:read" | "users:write"
     | "dashboard:my_day"
 
+const ADMIN_PERMISSIONS: Permission[] = [
+    "clients:read", "clients:write",
+    "deals:read", "deals:write",
+    "quotes:read", "quotes:write", "quotes:send", "quotes:accept",
+    "projects:read", "projects:write",
+    "tasks:read", "tasks:write", "tasks:approve",
+    "time_logs:read", "time_logs:write", "time_logs:approve",
+    "invoices:read", "invoices:write", "invoices:send", "invoices:mark_paid",
+    "payments:read", "payments:write",
+    "expenses:read", "expenses:write", "expenses:approve",
+    "meetings:read", "meetings:write", "meetings:approve",
+    "sops:read", "sops:write",
+    "files:read", "files:write",
+    "hr:read", "hr:write",
+    "reports:read", "reports:finance",
+    "accounting:read", "accounting:write",
+    "audit:read",
+    "users:read", "users:write",
+]
+
 const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
-    admin: [
-        "clients:read", "clients:write",
-        "deals:read", "deals:write",
-        "quotes:read", "quotes:write", "quotes:send", "quotes:accept",
-        "projects:read", "projects:write",
-        "tasks:read", "tasks:write", "tasks:approve",
-        "time_logs:read", "time_logs:write", "time_logs:approve",
-        "invoices:read", "invoices:write", "invoices:send", "invoices:mark_paid",
-        "payments:read", "payments:write",
-        "expenses:read", "expenses:write", "expenses:approve",
-        "meetings:read", "meetings:write", "meetings:approve",
-        "sops:read", "sops:write",
-        "files:read", "files:write",
-        "hr:read", "hr:write",
-        "reports:read", "reports:finance",
-        "accounting:read", "accounting:write",
-        "audit:read",
-        "users:read", "users:write",
-    ],
+    owner: ADMIN_PERMISSIONS,
+    admin: ADMIN_PERMISSIONS,
     book_keeper: [
         "clients:read",
         "deals:read",
