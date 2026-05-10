@@ -3,9 +3,10 @@ import { z } from "zod"
 // Canonical set of task statuses — shared by schema validation and TypeScript types.
 export const TASK_STATUSES = [
   "todo",
-  "pending",
   "pending_approval",
   "in_progress",
+  "blocked",
+  "in_review",
   "completed",
   "verified",
 ] as const

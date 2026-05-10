@@ -24,6 +24,7 @@ import { TeamPerformanceView } from "@/components/dashboard-views/team-performan
 import { DailyCheckInView } from "@/components/dashboard-views/daily-checkin-view"
 
 import { Task, UserProfile, Stats } from "@/lib/types"
+import { normalizeTaskStatus } from "@/lib/task-status"
 import { VAFinance } from "@/components/dashboard-views/va-finance"
 
 import { ProjectListView } from "@/components/projects/project-list-view"
@@ -247,15 +248,15 @@ export function AdminDashboard({
   const taskStats = {
     total: tasks.length,
     active: tasks.filter((t) => {
-      const s = normalizeStatus(t.status)
+      const s = normalizeTaskStatus(t.status)
       return s !== "completed" && s !== "verified" && s !== "pending_approval"
     }).length,
     completed: tasks.filter((t) => {
-      const s = normalizeStatus(t.status)
+      const s = normalizeTaskStatus(t.status)
       return s === "completed" || s === "verified"
     }).length,
     pending: tasks.filter((t) => {
-      const s = normalizeStatus(t.status)
+      const s = normalizeTaskStatus(t.status)
       const a = normalizeStatus(t.approval_status)
       return s === "pending_approval" || s === "completed" || a === "pending"
     }).length,

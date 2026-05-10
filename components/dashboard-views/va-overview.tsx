@@ -21,7 +21,7 @@ export function VAOverview({ userName, userId, onViewChange }: VAOverviewProps) 
 
     const fetcher = (url: string) => fetch(url).then(r => r.json())
     const swrOpts = { refreshInterval: 30_000, revalidateOnFocus: true }
-    const { data: tasksRaw = [] } = useSWR<Task[]>(`/api/tasks?assignee_id=${userId}&status=pending`, fetcher, swrOpts)
+    const { data: tasksRaw = [] } = useSWR<Task[]>(`/api/tasks?assignee_id=${userId}&status=todo`, fetcher, swrOpts)
     const tasks = Array.isArray(tasksRaw) ? tasksRaw.slice(0, 5) : []
 
     const { data: overdueInvoices = [] } = useSWR<Invoice[]>('/api/invoices?status=overdue', fetcher, swrOpts)
@@ -100,7 +100,7 @@ export function VAOverview({ userName, userId, onViewChange }: VAOverviewProps) 
             <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                 <StatCard label="New leads (week)" value={stats.leads} />
                 <StatCard label="Proposals sent" value={stats.proposals} />
-                <StatCard label="Pending tasks" value={tasks.length} />
+                <StatCard label="To-do tasks" value={tasks.length} />
                 <StatCard label="Urgent invoices" value={overdueInvoices.length} accent={overdueInvoices.length > 0} />
             </div>
 

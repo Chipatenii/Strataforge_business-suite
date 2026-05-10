@@ -3,9 +3,8 @@ export const CANONICAL_TASK_STATUSES = {
     in_progress: "in_progress",
     blocked: "blocked",
     in_review: "in_review",
-    done: "done",
+    completed: "completed",
     pending_approval: "pending_approval",
-    approved: "approved",
     verified: "verified",
 } as const
 
@@ -22,17 +21,16 @@ const LEGACY_STATUS_MAP: Record<string, CanonicalTaskStatus> = {
     "waiting": "blocked",
     "review": "in_review",
     "under_review": "in_review",
-    "complete": "done",
-    "completed": "done",
-    "finished": "done",
+    "complete": "completed",
+    "completed": "completed",
+    "finished": "completed",
+    "done": "completed",
     // Canonical (identity)
     "todo": "todo",
     "in_progress": "in_progress",
     "blocked": "blocked",
     "in_review": "in_review",
-    "done": "done",
     "pending_approval": "pending_approval",
-    "approved": "approved",
     "verified": "verified",
 }
 
@@ -47,9 +45,8 @@ export const STATUS_LABELS: Record<CanonicalTaskStatus, string> = {
     in_progress: "In Progress",
     blocked: "Blocked",
     in_review: "In Review",
-    done: "Done",
+    completed: "Completed",
     pending_approval: "Pending Approval",
-    approved: "Approved",
     verified: "Verified",
 }
 
@@ -58,8 +55,18 @@ export const STATUS_COLORS: Record<CanonicalTaskStatus, string> = {
     in_progress: "bg-blue-100 text-blue-800",
     blocked: "bg-red-100 text-red-800",
     in_review: "bg-yellow-100 text-yellow-800",
-    done: "bg-green-100 text-green-800",
+    completed: "bg-green-100 text-green-800",
     pending_approval: "bg-orange-100 text-orange-800",
-    approved: "bg-emerald-100 text-emerald-800",
     verified: "bg-purple-100 text-purple-800",
+}
+
+export function getTaskStatusFilters(status: string | null | undefined): string[] {
+    const normalized = normalizeTaskStatus(status)
+    if (normalized === "todo") {
+        return ["todo", "pending"]
+    }
+    if (normalized === "completed") {
+        return ["completed", "done", "complete", "finished"]
+    }
+    return [normalized]
 }

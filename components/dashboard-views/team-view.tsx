@@ -5,6 +5,7 @@ import useSWR from "swr"
 import { Users, Mail, Phone, Clock, Edit, Trash2, Search, Briefcase, AlertCircle, KeyRound } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { UserProfile } from "@/lib/types"
+import { normalizeTaskStatus } from "@/lib/task-status"
 import { useRealtimeSubscription } from "@/hooks/use-realtime-subscription"
 import { ProfileSettingsModal } from "@/components/profile-settings-modal"
 import { ConfirmModal } from "@/components/modals/confirm-modal"
@@ -155,8 +156,11 @@ export function TeamView({ userId }: TeamViewProps) {
     }, [members, search, roleFilter])
 
     const stats = useMemo(() => {
-        const isDone = (s?: string) => s === "completed" || s === "verified"
-        const totalActive = tasks.filter(t => !isDone(t.status) && t.status !== "pending_approval").length
+        const isDone = (s?: string) => {
+            const normalized = normalizeTaskStatus(s)
+            return normalized === "completed" || normalized === "verified"
+        }
+        const totalActive = tasks.filter(t => !isDone(t.status) && normalizeTaskStatus(t.status) !== "pending_approval").length
         const totalCompleted = tasks.filter(t => isDone(t.status)).length
         const roles = new Set(members.map(m => m.role).filter(Boolean))
         return {
@@ -251,8 +255,11 @@ export function TeamView({ userId }: TeamViewProps) {
                 ) : (
                     filteredMembers.map((member) => {
                         const memberTasks = tasks.filter((t) => t.assigned_to === member.id)
-                        const isDone = (s?: string) => s === "completed" || s === "verified"
-                        const activeTasks = memberTasks.filter(t => !isDone(t.status) && t.status !== "pending_approval").length
+                        const isDone = (s?: string) => {
+                            const normalized = normalizeTaskStatus(s)
+                            return normalized === "completed" || normalized === "verified"
+                        }
+                        const activeTasks = memberTasks.filter(t => !isDone(t.status) && normalizeTaskStatus(t.status) !== "pending_approval").length
                         const completedTasks = memberTasks.filter(t => isDone(t.status)).length
                         const isCurrentUser = member.id === userId
                         const completionRate = memberTasks.length > 0 ? Math.round((completedTasks / memberTasks.length) * 100) : 0

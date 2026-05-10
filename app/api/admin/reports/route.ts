@@ -212,6 +212,7 @@ export async function POST(request: NextRequest) {
       totalEstimatedPayroll,
       totalPendingPayroll,
       dailyHourCeiling: DAILY_HOUR_CEILING,
+      monthAttribution: "time_logs.clock_in",
     })
   } catch (error) {
     console.error("Error generating reports:", error)

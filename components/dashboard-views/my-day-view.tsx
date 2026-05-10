@@ -4,6 +4,7 @@ import { useState, useCallback } from "react"
 import useSWR from "swr"
 import { Sun, CheckCircle, Clock, AlertCircle, Calendar as CalendarIcon, Zap, Star, Play, Pause } from "lucide-react"
 import { Task, Meeting, UserProfile, TimeLog } from "@/lib/types"
+import { normalizeTaskStatus } from "@/lib/task-status"
 import { TaskDetailModal } from "@/components/modals/task-detail-modal"
 import { TaskCompletionModal } from "@/components/modals/task-completion-modal"
 import { Timer } from "@/components/timer"
@@ -39,12 +40,20 @@ export function MyDayView({ userId, userName }: MyDayViewProps) {
         let myTasks: Task[] = []
         if (tasksRes.ok) {
             const allTasks: Task[] = await tasksRes.json()
-            myTasks = Array.isArray(allTasks) ? allTasks.filter(t => t.status !== 'completed' && t.status !== 'verified') : []
+            myTasks = Array.isArray(allTasks)
+                ? allTasks.filter(t => {
+                    const status = normalizeTaskStatus(t.status)
+                    return status !== "completed" && status !== "verified"
+                })
+                : []
         } else {
             const fallback = await fetch(`/api/admin/tasks`)
             if (fallback.ok) {
                 const allTasks: Task[] = await fallback.json()
-                myTasks = allTasks.filter((t: any) => t.assigned_to === userId && t.status !== 'completed')
+                myTasks = allTasks.filter((t: any) => {
+                    const status = normalizeTaskStatus(t.status)
+                    return t.assigned_to === userId && status !== "completed" && status !== "verified"
+                })
             }
         }
 

@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Plus, Edit, Trash2, ClipboardCheck, Clock, CheckCircle2, ListTodo, Search } from "lucide-react"
 import { Task, UserProfile } from "@/lib/types"
+import { normalizeTaskStatus, STATUS_LABELS } from "@/lib/task-status"
 import { TaskDetailModal } from "@/components/modals/task-detail-modal"
 
 interface AdminTasksViewProps {
@@ -34,8 +35,11 @@ export function AdminTasksView({
 
     const normalize = (s?: string) => s?.toLowerCase().trim() || ""
 
+    const needsReview = (status: ReturnType<typeof normalizeTaskStatus>, approvalStatus: string) =>
+        status === "pending_approval" || approvalStatus === "pending" || status === "completed"
+
     const filteredTasks = tasks.filter((task) => {
-        const status = normalize(task.status)
+        const status = normalizeTaskStatus(task.status)
         const approvalStatus = normalize(task.approval_status)
         if (searchQuery) {
             const q = searchQuery.toLowerCase()
@@ -44,7 +48,7 @@ export function AdminTasksView({
         if (taskFilter === "all") return true
         if (taskFilter === "active") return status !== "completed" && status !== "verified" && status !== "pending_approval"
         if (taskFilter === "completed") return status === "completed" || status === "verified"
-        if (taskFilter === "review") return (status === "pending_approval" || approvalStatus === "pending") && status !== "verified"
+        if (taskFilter === "review") return needsReview(status, approvalStatus) && status !== "verified"
         return true
     })
 
@@ -62,10 +66,13 @@ export function AdminTasksView({
     }
 
     const activeCount = tasks.filter(t => {
-        const s = normalize(t.status)
+        const s = normalizeTaskStatus(t.status)
         return s !== "completed" && s !== "verified" && s !== "pending_approval"
     }).length
-    const reviewCount = tasks.filter(t => normalize(t.status) === "pending_approval" || normalize(t.status) === "completed" || normalize(t.approval_status) === "pending").length
+    const reviewCount = tasks.filter(t => {
+        const status = normalizeTaskStatus(t.status)
+        return needsReview(status, normalize(t.approval_status))
+    }).length
 
     return (
         <div className="space-y-6 animate-fade-in">
@@ -134,10 +141,13 @@ export function AdminTasksView({
                     </div>
                 ) : (
                     filteredTasks.map((task) => {
-                        const isPendingApproval = normalize(task.status) === "pending_approval" || normalize(task.approval_status) === "pending"
-                        const isCompletedNeedsReview = normalize(task.status) === "completed"
-                        const isFullyDone = normalize(task.status) === "verified"
-                        const isInProgress = normalize(task.status) === "in_progress"
+                        const status = normalizeTaskStatus(task.status)
+                        const approvalStatus = normalize(task.approval_status)
+                        const isPendingApproval = status === "pending_approval" || approvalStatus === "pending"
+                        const isCompletedNeedsReview = status === "completed"
+                        const isFullyDone = status === "verified"
+                        const isInProgress = status === "in_progress"
+                        const isRejected = approvalStatus === "rejected"
 
                         return (
                             <div
@@ -160,6 +170,11 @@ export function AdminTasksView({
                                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-violet-50 dark:bg-violet-900/40 text-violet-700 dark:text-violet-300 text-[11px] rounded-md font-medium">
                                                         <CheckCircle2 className="w-3 h-3" />
                                                         Needs verification
+                                                    </span>
+                                                )}
+                                                {isRejected && (
+                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-rose-50 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 text-[11px] rounded-md font-medium">
+                                                        Rejected
                                                     </span>
                                                 )}
                                                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded-md">
@@ -214,7 +229,7 @@ export function AdminTasksView({
                                                     "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                                             }`}>
                                             {isFullyDone && <CheckCircle2 className="w-3 h-3" />}
-                                            {task.status?.replace("_", " ")}
+                                            {STATUS_LABELS[status]}
                                         </span>
                                         <span className={`px-2 py-0.5 rounded-md text-[11px] font-medium ${task.priority === "high" ? "bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-300" :
                                                 task.priority === "medium" ? "bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300" :

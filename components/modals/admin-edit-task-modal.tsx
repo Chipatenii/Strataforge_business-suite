@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Task, UserProfile } from "@/lib/types"
+import { normalizeTaskStatus } from "@/lib/task-status"
 import { toast } from "sonner"
 import { MultiUserSelect } from "@/components/ui/multi-user-select"
 
@@ -44,7 +45,7 @@ export function AdminEditTaskModal({ open, task, members, onOpenChange, onSucces
     }>({
         title: "",
         description: "",
-        status: "pending",
+        status: "todo",
         priority: "medium",
         assignee_ids: [],
         due_date: "",
@@ -66,7 +67,7 @@ export function AdminEditTaskModal({ open, task, members, onOpenChange, onSucces
             setFormData({
                 title: task.title,
                 description: task.description || "",
-                status: task.status,
+                status: normalizeTaskStatus(task.status),
                 priority: task.priority,
                 assignee_ids: initialIds,
                 due_date: formatDateForInput(task.due_date),
@@ -160,8 +161,10 @@ export function AdminEditTaskModal({ open, task, members, onOpenChange, onSucces
                                 onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                                 className={SELECT_CLS}
                             >
-                                <option value="pending">Pending</option>
+                                <option value="todo">To Do</option>
                                 <option value="in_progress">In Progress</option>
+                                <option value="blocked">Blocked</option>
+                                <option value="in_review">In Review</option>
                                 <option value="pending_approval">Pending Approval</option>
                                 <option value="completed">Completed</option>
                                 <option value="verified">Verified</option>

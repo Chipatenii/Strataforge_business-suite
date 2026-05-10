@@ -136,6 +136,8 @@ export async function PATCH(request: NextRequest) {
 
             if (requestRecord.entity_type === 'task') {
                 updatePayload.approval_status = status
+                updatePayload.approved_by = user.id
+                updatePayload.approved_at = new Date().toISOString()
                 // Move task out of pending_approval once a decision is made.
                 // Approved → 'todo' so the assignee can pick it up; rejected → back to 'todo'.
                 if (status === 'approved') {

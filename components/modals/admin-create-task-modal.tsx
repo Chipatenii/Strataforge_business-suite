@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { toast } from "sonner"
 import { Task } from "@/lib/types"
 import { TaskStatus } from "@/lib/schemas"
+import { normalizeTaskStatus } from "@/lib/task-status"
 import { EstimatedTimeInput } from "@/components/ui/estimated-time-input"
 import { MultiUserSelect } from "@/components/ui/multi-user-select"
 
@@ -34,7 +35,7 @@ const SELECT_CLS = "mt-1 w-full h-10 rounded-lg border border-slate-200 dark:bor
 export function AdminCreateTaskModal({ open, members, userId, userRole, taskToEdit, onOpenChange, onSuccess }: AdminCreateTaskModalProps) {
     const isEditMode = !!taskToEdit
 
-    const defaultStatus = (userRole === "team_member" || userRole === "virtual_assistant") ? "pending_approval" : "pending"
+    const defaultStatus = (userRole === "team_member" || userRole === "virtual_assistant") ? "pending_approval" : "todo"
     const defaultAssignedTo = userRole === "team_member" ? userId : ""
 
     const getInitialAssigneeIds = (): string[] => {
@@ -51,7 +52,7 @@ export function AdminCreateTaskModal({ open, members, userId, userRole, taskToEd
         return {
             title: taskToEdit?.title ?? "",
             description: taskToEdit?.description ?? "",
-            status: taskToEdit?.status ?? defaultStatus,
+            status: taskToEdit?.status ? normalizeTaskStatus(taskToEdit.status) : defaultStatus,
             priority: (taskToEdit?.priority ?? "medium") as "low" | "medium" | "high",
             assignee_ids: getInitialAssigneeIds(),
             due_date: taskToEdit?.due_date ? taskToEdit.due_date.split("T")[0] : "",
@@ -193,9 +194,12 @@ export function AdminCreateTaskModal({ open, members, userId, userRole, taskToEd
                                 disabled={userRole === "team_member" || userRole === "virtual_assistant"}
                             >
                                 <option value="pending_approval">Pending Approval</option>
-                                <option value="pending">Todo / Pending</option>
+                                <option value="todo">To Do</option>
                                 <option value="in_progress">In Progress</option>
+                                <option value="blocked">Blocked</option>
+                                <option value="in_review">In Review</option>
                                 <option value="completed">Completed</option>
+                                <option value="verified">Verified</option>
                             </select>
                         </div>
 
