@@ -48,7 +48,35 @@ interface TeamMemberReport {
         hours: number
         estimated: number | null
         status: string
+        first_clock_in: string | null
+        last_clock_in: string | null
+        log_count: number
     }>
+}
+
+// Format the date/time a task's work was logged. Single session → "May 8, 2:30 PM".
+// Multiple sessions on one day → "May 8 · 3 sessions". Multiple days → "May 6 – May 8".
+function formatTaskWorkedAt(firstIso: string | null, lastIso: string | null, logCount: number): string {
+    if (!firstIso && !lastIso) return "No timestamps logged"
+    const first = firstIso ? new Date(firstIso) : null
+    const last = lastIso ? new Date(lastIso) : null
+    const dateOpts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" }
+    const timeOpts: Intl.DateTimeFormatOptions = { hour: "numeric", minute: "2-digit" }
+    if (first && last) {
+        const sameDay = first.toDateString() === last.toDateString()
+        if (sameDay) {
+            const datePart = first.toLocaleDateString(undefined, dateOpts)
+            if (logCount <= 1) {
+                return `${datePart} · ${first.toLocaleTimeString(undefined, timeOpts)}`
+            }
+            return `${datePart} · ${logCount} sessions`
+        }
+        const firstPart = first.toLocaleDateString(undefined, { month: "short", day: "numeric" })
+        const lastPart = last.toLocaleDateString(undefined, dateOpts)
+        return `${firstPart} – ${lastPart} · ${logCount} sessions`
+    }
+    const one = (first ?? last)!
+    return `${one.toLocaleDateString(undefined, dateOpts)} · ${one.toLocaleTimeString(undefined, timeOpts)}`
 }
 
 export function ReportsView({ hideHeader = false }: { hideHeader?: boolean }) {
@@ -288,6 +316,7 @@ function WorkforceReports() {
         { taskId: string; userId: string; title: string; hours: number } | null
     >(null)
     const [editHoursValue, setEditHoursValue] = useState("")
+    const [editMinutesValue, setEditMinutesValue] = useState("")
     const [savingEdit, setSavingEdit] = useState(false)
     const [deletingTask, setDeletingTask] = useState<
         { taskId: string; title: string } | null
@@ -295,9 +324,15 @@ function WorkforceReports() {
 
     const handleSaveTaskHours = async () => {
         if (!editingTask) return
-        const hoursNum = Number(editHoursValue)
-        if (!Number.isFinite(hoursNum) || hoursNum < 0) {
-            toast.error("Enter a valid number of hours (0 or greater).")
+        const hoursNum = editHoursValue === "" ? 0 : Number(editHoursValue)
+        const minutesNum = editMinutesValue === "" ? 0 : Number(editMinutesValue)
+        if (!Number.isFinite(hoursNum) || hoursNum < 0 || !Number.isFinite(minutesNum) || minutesNum < 0 || minutesNum >= 60) {
+            toast.error("Enter valid hours (≥ 0) and minutes (0–59).")
+            return
+        }
+        const combinedHours = hoursNum + minutesNum / 60
+        if (combinedHours <= 0) {
+            toast.error("Enter a duration greater than zero.")
             return
         }
         setSavingEdit(true)
@@ -306,8 +341,8 @@ function WorkforceReports() {
                 method: "PATCH",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    time_allocated: hoursNum,
-                    reconcile_hours: { user_id: editingTask.userId, hours: hoursNum },
+                    time_allocated: combinedHours,
+                    reconcile_hours: { user_id: editingTask.userId, hours: combinedHours },
                 }),
             })
             if (!res.ok) {
@@ -317,6 +352,7 @@ function WorkforceReports() {
             toast.success("Hours updated.")
             setEditingTask(null)
             setEditHoursValue("")
+            setEditMinutesValue("")
             loadReports()
         } catch (e: any) {
             toast.error(e.message || "Failed to update hours")
@@ -590,7 +626,12 @@ function WorkforceReports() {
                                                             <div className="grid gap-2 max-h-72 overflow-y-auto pr-1">
                                                                 {report.tasks.map((task: any, idx: number) => (
                                                                     <div key={task.id ?? idx} className="flex items-center justify-between text-xs sm:text-sm bg-background p-2 rounded border border-border/50">
-                                                                        <span className="font-medium truncate mr-2">{task.title}</span>
+                                                                        <div className="min-w-0 mr-2">
+                                                                            <div className="font-medium truncate">{task.title}</div>
+                                                                            <div className="text-[10px] text-muted-foreground mt-0.5">
+                                                                                {formatTaskWorkedAt(task.first_clock_in, task.last_clock_in, task.log_count)}
+                                                                            </div>
+                                                                        </div>
                                                                         <div className="flex items-center gap-2 shrink-0">
                                                                             <span className="font-mono">{task.hours.toFixed(1)}h</span>
                                                                             <span className={`px-1.5 py-0.5 rounded text-[10px] uppercase font-bold ${task.status === 'completed' ? 'bg-green-100 text-green-700' :
@@ -610,7 +651,9 @@ function WorkforceReports() {
                                                                                                 title: task.title,
                                                                                                 hours: task.hours,
                                                                                             })
-                                                                                            setEditHoursValue(task.hours.toString())
+                                                                                            const totalMinutes = Math.round(task.hours * 60)
+                                                                                            setEditHoursValue(Math.floor(totalMinutes / 60).toString())
+                                                                                            setEditMinutesValue((totalMinutes % 60).toString())
                                                                                         }}
                                                                                         title="Edit hours"
                                                                                         className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white"
@@ -661,33 +704,49 @@ function WorkforceReports() {
             />
 
             {/* Edit task hours */}
-            <Dialog open={!!editingTask} onOpenChange={(open) => { if (!open) { setEditingTask(null); setEditHoursValue("") } }}>
+            <Dialog open={!!editingTask} onOpenChange={(open) => { if (!open) { setEditingTask(null); setEditHoursValue(""); setEditMinutesValue("") } }}>
                 <DialogContent className="sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Correct logged hours</DialogTitle>
+                        <DialogTitle>Correct logged time</DialogTitle>
                         <DialogDescription>
-                            Replace this user's logged hours for <span className="font-semibold">{editingTask?.title}</span>. Currently {editingTask?.hours.toFixed(1)}h.
+                            Replace this user's logged time for <span className="font-semibold">{editingTask?.title}</span>. Currently {editingTask?.hours.toFixed(2)}h.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-3 py-2">
-                        <label className="text-sm font-medium">New hours</label>
-                        <input
-                            type="number"
-                            min="0"
-                            step="0.25"
-                            value={editHoursValue}
-                            onChange={(e) => setEditHoursValue(e.target.value)}
-                            className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-accent text-sm"
-                            autoFocus
-                        />
+                        <div className="grid grid-cols-2 gap-3">
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-medium">Hours</label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    step="1"
+                                    value={editHoursValue}
+                                    onChange={(e) => setEditHoursValue(e.target.value)}
+                                    className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-accent text-sm"
+                                    autoFocus
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-sm font-medium">Minutes</label>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max="59"
+                                    step="1"
+                                    value={editMinutesValue}
+                                    onChange={(e) => setEditMinutesValue(e.target.value)}
+                                    className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-accent text-sm"
+                                />
+                            </div>
+                        </div>
                         <p className="text-[11px] text-muted-foreground">
-                            Saving replaces this user's existing time logs for the task with one approved entry of the new duration.
+                            Use minutes for short tasks (e.g. 0h 40m). Saving replaces this user's existing time logs for the task with one approved entry of the new duration.
                         </p>
                     </div>
                     <DialogFooter>
                         <button
                             type="button"
-                            onClick={() => { setEditingTask(null); setEditHoursValue("") }}
+                            onClick={() => { setEditingTask(null); setEditHoursValue(""); setEditMinutesValue("") }}
                             disabled={savingEdit}
                             className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-muted/50"
                         >

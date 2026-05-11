@@ -80,6 +80,9 @@ export async function POST(request: NextRequest) {
           minutes: number;
           estimated: number | null;
           status: string;
+          first_clock_in: string | null;
+          last_clock_in: string | null;
+          log_count: number;
         }>(),
       })
     })
@@ -119,9 +122,22 @@ export async function POST(request: NextRequest) {
               title: task.title,
               minutes: 0,
               estimated: task.estimated_hours,
-              status: task.status
+              status: task.status,
+              first_clock_in: null as string | null,
+              last_clock_in: null as string | null,
+              log_count: 0,
             }
             taskStats.minutes += minutes
+            taskStats.log_count += 1
+            const clockInIso = log.clock_in as string | null
+            if (clockInIso) {
+              if (!taskStats.first_clock_in || clockInIso < taskStats.first_clock_in) {
+                taskStats.first_clock_in = clockInIso
+              }
+              if (!taskStats.last_clock_in || clockInIso > taskStats.last_clock_in) {
+                taskStats.last_clock_in = clockInIso
+              }
+            }
             report.tasks.set(log.task_id, taskStats)
           }
         }
