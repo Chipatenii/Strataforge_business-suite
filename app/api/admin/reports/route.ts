@@ -75,6 +75,7 @@ export async function POST(request: NextRequest) {
         // ceiling check below.
         dailyMinutes: new Map<string, number>(),
         tasks: new Map<string, {
+          id: string;
           title: string;
           minutes: number;
           estimated: number | null;
@@ -114,6 +115,7 @@ export async function POST(request: NextRequest) {
           const task = taskMap.get(log.task_id)
           if (task) {
             const taskStats = report.tasks.get(log.task_id) || {
+              id: log.task_id,
               title: task.title,
               minutes: 0,
               estimated: task.estimated_hours,

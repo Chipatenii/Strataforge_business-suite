@@ -2,12 +2,21 @@
 
 import { useEffect, useState, useCallback, Fragment } from "react"
 import useSWR from "swr"
-import { Download, Loader2 } from "lucide-react"
+import { Download, Loader2, Pencil, Trash2 } from "lucide-react"
 import { PDFService } from "@/lib/pdf-service"
 import { OrganizationSettings } from "@/lib/types"
 import { useRealtimeSubscription } from "@/hooks/use-realtime-subscription"
 import { RecordPayrollModal } from "@/components/modals/record-payroll-modal"
+import { ConfirmModal } from "@/components/modals/confirm-modal"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
 
 interface TeamMemberReport {
     user_id: string
@@ -34,6 +43,7 @@ interface TeamMemberReport {
         notes?: string
     }>
     tasks: Array<{
+        id: string
         title: string
         hours: number
         estimated: number | null
@@ -272,6 +282,66 @@ function WorkforceReports() {
     const [topPerformer, setTopPerformer] = useState<TeamMemberReport | null>(null)
     const [leastProductive, setLeastProductive] = useState<TeamMemberReport | null>(null)
     const [expandedUser, setExpandedUser] = useState<string | null>(null)
+
+    // Edit-hours / delete-task state for cleaning up wrong/old entries.
+    const [editingTask, setEditingTask] = useState<
+        { taskId: string; userId: string; title: string; hours: number } | null
+    >(null)
+    const [editHoursValue, setEditHoursValue] = useState("")
+    const [savingEdit, setSavingEdit] = useState(false)
+    const [deletingTask, setDeletingTask] = useState<
+        { taskId: string; title: string } | null
+    >(null)
+
+    const handleSaveTaskHours = async () => {
+        if (!editingTask) return
+        const hoursNum = Number(editHoursValue)
+        if (!Number.isFinite(hoursNum) || hoursNum < 0) {
+            toast.error("Enter a valid number of hours (0 or greater).")
+            return
+        }
+        setSavingEdit(true)
+        try {
+            const res = await fetch(`/api/admin/tasks?id=${editingTask.taskId}`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    time_allocated: hoursNum,
+                    reconcile_hours: { user_id: editingTask.userId, hours: hoursNum },
+                }),
+            })
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}))
+                throw new Error(err.error || "Failed to update hours")
+            }
+            toast.success("Hours updated.")
+            setEditingTask(null)
+            setEditHoursValue("")
+            loadReports()
+        } catch (e: any) {
+            toast.error(e.message || "Failed to update hours")
+        } finally {
+            setSavingEdit(false)
+        }
+    }
+
+    const handleDeleteTask = async () => {
+        if (!deletingTask) return
+        try {
+            const res = await fetch(`/api/admin/tasks?id=${deletingTask.taskId}`, {
+                method: "DELETE",
+            })
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}))
+                throw new Error(err.error || "Failed to delete task")
+            }
+            toast.success("Task deleted.")
+            setDeletingTask(null)
+            loadReports()
+        } catch (e: any) {
+            toast.error(e.message || "Failed to delete task")
+        }
+    }
 
     useEffect(() => {
         if (reports && reports.length > 0) {
@@ -512,11 +582,14 @@ function WorkforceReports() {
                                                             )}
                                                         </div>
                                                         <div className="space-y-3">
-                                                            <h4 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Top Tasks</h4>
+                                                            <div className="flex items-center justify-between">
+                                                                <h4 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground">Tasks ({report.tasks?.length || 0})</h4>
+                                                                <span className="text-[10px] text-muted-foreground">Edit hours or delete</span>
+                                                            </div>
                                                             {report.tasks && report.tasks.length > 0 ? (
-                                                            <div className="grid gap-2">
-                                                                {report.tasks.slice(0, 5).map((task: any, idx: number) => (
-                                                                    <div key={idx} className="flex items-center justify-between text-xs sm:text-sm bg-background p-2 rounded border border-border/50">
+                                                            <div className="grid gap-2 max-h-72 overflow-y-auto pr-1">
+                                                                {report.tasks.map((task: any, idx: number) => (
+                                                                    <div key={task.id ?? idx} className="flex items-center justify-between text-xs sm:text-sm bg-background p-2 rounded border border-border/50">
                                                                         <span className="font-medium truncate mr-2">{task.title}</span>
                                                                         <div className="flex items-center gap-2 shrink-0">
                                                                             <span className="font-mono">{task.hours.toFixed(1)}h</span>
@@ -525,12 +598,41 @@ function WorkforceReports() {
                                                                                 }`}>
                                                                                 {task.status.replace('_', ' ')}
                                                                             </span>
+                                                                            {task.id && (
+                                                                                <>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={(e) => {
+                                                                                            e.stopPropagation()
+                                                                                            setEditingTask({
+                                                                                                taskId: task.id,
+                                                                                                userId: report.user_id,
+                                                                                                title: task.title,
+                                                                                                hours: task.hours,
+                                                                                            })
+                                                                                            setEditHoursValue(task.hours.toString())
+                                                                                        }}
+                                                                                        title="Edit hours"
+                                                                                        className="p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                                                                                    >
+                                                                                        <Pencil className="w-3.5 h-3.5" />
+                                                                                    </button>
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={(e) => {
+                                                                                            e.stopPropagation()
+                                                                                            setDeletingTask({ taskId: task.id, title: task.title })
+                                                                                        }}
+                                                                                        title="Delete task"
+                                                                                        className="p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-900/30 text-slate-500 hover:text-rose-600"
+                                                                                    >
+                                                                                        <Trash2 className="w-3.5 h-3.5" />
+                                                                                    </button>
+                                                                                </>
+                                                                            )}
                                                                         </div>
                                                                     </div>
                                                                 ))}
-                                                                {report.tasks.length > 5 && (
-                                                                    <p className="text-xs text-muted-foreground italic text-center">+ {report.tasks.length - 5} more tasks</p>
-                                                                )}
                                                             </div>
                                                         ) : (
                                                             <p className="text-sm text-muted-foreground">No specific task data available.</p>
@@ -556,6 +658,63 @@ function WorkforceReports() {
                 member={memberToPay}
                 periodStart={`${selectedMonth}-01`}
                 periodEnd={`${selectedMonth}-${new Date(Number.parseInt(selectedMonth.split("-")[0]), Number.parseInt(selectedMonth.split("-")[1]), 0).getDate()}`}
+            />
+
+            {/* Edit task hours */}
+            <Dialog open={!!editingTask} onOpenChange={(open) => { if (!open) { setEditingTask(null); setEditHoursValue("") } }}>
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Correct logged hours</DialogTitle>
+                        <DialogDescription>
+                            Replace this user's logged hours for <span className="font-semibold">{editingTask?.title}</span>. Currently {editingTask?.hours.toFixed(1)}h.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-3 py-2">
+                        <label className="text-sm font-medium">New hours</label>
+                        <input
+                            type="number"
+                            min="0"
+                            step="0.25"
+                            value={editHoursValue}
+                            onChange={(e) => setEditHoursValue(e.target.value)}
+                            className="w-full px-3 py-2 rounded-lg bg-background border border-border focus:outline-none focus:ring-2 focus:ring-accent text-sm"
+                            autoFocus
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                            Saving replaces this user's existing time logs for the task with one approved entry of the new duration.
+                        </p>
+                    </div>
+                    <DialogFooter>
+                        <button
+                            type="button"
+                            onClick={() => { setEditingTask(null); setEditHoursValue("") }}
+                            disabled={savingEdit}
+                            className="px-4 py-2 rounded-lg border border-border text-sm hover:bg-muted/50"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="button"
+                            onClick={handleSaveTaskHours}
+                            disabled={savingEdit}
+                            className="px-4 py-2 rounded-lg bg-emerald-700 text-white text-sm hover:bg-emerald-800 disabled:opacity-60 inline-flex items-center gap-2"
+                        >
+                            {savingEdit && <Loader2 className="w-4 h-4 animate-spin" />}
+                            Save
+                        </button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            {/* Delete task confirm */}
+            <ConfirmModal
+                open={!!deletingTask}
+                onOpenChange={(open) => { if (!open) setDeletingTask(null) }}
+                title="Delete task?"
+                description={`This permanently removes "${deletingTask?.title ?? ''}" and all of its logged hours for every member. This cannot be undone.`}
+                onConfirm={handleDeleteTask}
+                confirmText="Delete"
+                variant="destructive"
             />
         </div>
         </Fragment>

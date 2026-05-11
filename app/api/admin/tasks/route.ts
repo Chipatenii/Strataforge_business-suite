@@ -529,6 +529,22 @@ export async function PATCH(request: NextRequest) {
       updateBody.assigned_to = requestedAssigneeIds[0] ?? null
     }
 
+    // Admin-only: reconcile a single user's logged hours for this task.
+    // Used from the workforce report when correcting bad/old entries. We strip
+    // the field here so it doesn't get blindly written to the tasks row.
+    const reconcileHours: { user_id?: string; hours?: number } | undefined =
+      updateBody.reconcile_hours && typeof updateBody.reconcile_hours === "object"
+        ? updateBody.reconcile_hours
+        : undefined
+    delete updateBody.reconcile_hours
+
+    if (reconcileHours && !isAdminRole(userRole as UserProfile["role"] | undefined)) {
+      return NextResponse.json(
+        { error: "Forbidden: only admins can reconcile logged hours" },
+        { status: 403 }
+      )
+    }
+
     const { data: task, error } = await admin
       .from("tasks")
       .update(updateBody)
@@ -543,6 +559,43 @@ export async function PATCH(request: NextRequest) {
     // when `assigned_to` was the only field changed.
     if (callerCanReassign && (assigneeIdsField || typeof body.assigned_to === "string")) {
       await syncTaskAssignees(admin, id, requestedAssigneeIds)
+    }
+
+    // Hour reconciliation: replace this user's existing time_logs for the
+    // task with a single approved entry matching the corrected hours. Keeps
+    // the entry in the same reporting period by reusing the most-recent
+    // existing log's clock_in (or falls back to the task's created_at).
+    if (reconcileHours && typeof reconcileHours.user_id === "string" && typeof reconcileHours.hours === "number") {
+      const targetUserId = reconcileHours.user_id
+      const newHours = Math.max(0, reconcileHours.hours)
+      const newMinutes = Math.round(newHours * 60)
+
+      const { data: existingLogs } = await admin
+        .from("time_logs")
+        .select("clock_in")
+        .eq("task_id", id)
+        .eq("user_id", targetUserId)
+        .order("clock_in", { ascending: false })
+        .limit(1)
+
+      const anchorIso = existingLogs?.[0]?.clock_in
+        ?? (task?.created_at ? new Date(task.created_at).toISOString() : new Date().toISOString())
+
+      await admin.from("time_logs").delete().eq("task_id", id).eq("user_id", targetUserId)
+
+      if (newMinutes > 0) {
+        const clockOut = new Date(anchorIso)
+        const clockIn = new Date(clockOut.getTime() - newMinutes * 60_000)
+        await admin.from("time_logs").insert({
+          user_id: targetUserId,
+          task_id: id,
+          clock_in: clockIn.toISOString(),
+          clock_out: clockOut.toISOString(),
+          duration_minutes: newMinutes,
+          is_approved: true,
+          billable: true,
+        })
+      }
     }
 
     // Back-fill a time_logs entry on completion if the assignee never ran
@@ -631,6 +684,16 @@ export async function DELETE(request: NextRequest) {
     const allCompleted = searchParams.get("all_completed")
 
     if (allCompleted === "true") {
+      // time_logs.task_id has no FK constraint, so cascade by hand to avoid
+      // leaving orphan logs that still count toward workforce totals.
+      const { data: completedTasks } = await admin
+        .from("tasks")
+        .select("id")
+        .eq("status", "completed")
+      const completedIds = (completedTasks || []).map((t: any) => t.id)
+      if (completedIds.length > 0) {
+        await admin.from("time_logs").delete().in("task_id", completedIds)
+      }
       const { error } = await admin.from("tasks").delete().eq("status", "completed")
       if (error) throw error
       return NextResponse.json({ success: true, message: "All completed tasks deleted" })
@@ -639,6 +702,10 @@ export async function DELETE(request: NextRequest) {
     if (!id) {
       return NextResponse.json({ error: "Task ID is required" }, { status: 400 })
     }
+
+    // time_logs.task_id has no FK constraint — delete the logs first so the
+    // user's reported totals drop along with the task.
+    await admin.from("time_logs").delete().eq("task_id", id)
 
     const { error } = await admin.from("tasks").delete().eq("id", id)
 
