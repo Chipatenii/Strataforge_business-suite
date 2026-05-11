@@ -1,6 +1,9 @@
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { NextRequest, NextResponse } from "next/server"
+import { sendPushToUsers } from "@/lib/push"
+
+export const runtime = "nodejs"
 
 const MENTION_RE = /(?:^|\s)@([\w.-]+)/g
 
@@ -178,6 +181,57 @@ export async function POST(request: NextRequest) {
                 }
             }
         }
+
+        // Push notifications: fan out to every channel member who:
+        //   - is not the sender
+        //   - has not muted this channel (or mute has expired)
+        // The SW additionally suppresses the popup when the recipient already
+        // has this channel focused.
+        ;(async () => {
+            try {
+                const { data: members } = await admin
+                    .from("chat_channel_members")
+                    .select("user_id, is_muted, muted_until")
+                    .eq("channel_id", channel_id)
+                if (!members || members.length === 0) return
+
+                const now = Date.now()
+                const targets: string[] = []
+                for (const m of members) {
+                    if (m.user_id === user.id) continue
+                    const mutedUntil = m.muted_until ? new Date(m.muted_until).getTime() : 0
+                    const isMuted = m.is_muted && (!m.muted_until || mutedUntil > now)
+                    if (isMuted) continue
+                    targets.push(m.user_id)
+                }
+                if (targets.length === 0) return
+
+                const { data: senderProfile } = await admin
+                    .from("profiles").select("full_name").eq("id", user.id).maybeSingle()
+                const { data: channelRow } = await admin
+                    .from("chat_channels").select("name, is_dm").eq("id", channel_id).maybeSingle()
+
+                const senderName = senderProfile?.full_name || "Someone"
+                const hasAttachments = atts.length > 0
+                const previewSource = trimmed || (hasAttachments ? `Sent ${atts.length} attachment${atts.length > 1 ? "s" : ""}` : "")
+                const preview = previewSource.length > 120 ? previewSource.slice(0, 120) + "…" : previewSource
+
+                const title = channelRow?.is_dm
+                    ? senderName
+                    : `${senderName} in #${channelRow?.name || "chat"}`
+
+                await sendPushToUsers(targets, {
+                    title,
+                    body: preview,
+                    tag: `chat-${channel_id}`,
+                    url: `/dashboard?chat=${channel_id}`,
+                    type: "chat",
+                    channelId: channel_id,
+                })
+            } catch (pushErr) {
+                console.error("[chat push] failed:", pushErr)
+            }
+        })()
 
         return NextResponse.json(message, { status: 201 })
     } catch (error: any) {

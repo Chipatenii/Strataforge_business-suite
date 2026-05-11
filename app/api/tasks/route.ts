@@ -4,6 +4,9 @@ import { hasPermission, isAdminRole } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 import { getTaskStatusFilters } from "@/lib/task-status"
+import { sendPushToUsers } from "@/lib/push"
+
+export const runtime = "nodejs"
 
 export async function GET(request: NextRequest) {
     try {
@@ -151,6 +154,13 @@ export async function PATCH(request: NextRequest) {
             }
         }
 
+        // Capture pre-update state so we can detect a status change for push.
+        const { data: prevTask } = await admin
+            .from("tasks")
+            .select("status, title, created_by, assigned_to")
+            .eq("id", id)
+            .maybeSingle()
+
         const { data, error } = await admin
             .from("tasks")
             .update(updates)
@@ -159,6 +169,41 @@ export async function PATCH(request: NextRequest) {
             .single()
 
         if (error) throw error
+
+        // Push notification on status change.
+        if (prevTask && typeof updates.status === "string" && updates.status !== prevTask.status) {
+            ;(async () => {
+                try {
+                    const recipients = new Set<string>()
+                    if (prevTask.created_by && prevTask.created_by !== user.id) {
+                        recipients.add(prevTask.created_by)
+                    }
+                    if (prevTask.assigned_to && prevTask.assigned_to !== user.id) {
+                        recipients.add(prevTask.assigned_to)
+                    }
+                    const { data: links } = await admin
+                        .from("task_assignees")
+                        .select("user_id")
+                        .eq("task_id", id)
+                    for (const l of links || []) {
+                        if (l.user_id !== user.id) recipients.add(l.user_id)
+                    }
+                    if (recipients.size === 0) return
+                    const { data: actor } = await admin
+                        .from("profiles").select("full_name").eq("id", user.id).maybeSingle()
+                    const actorName = actor?.full_name || "Someone"
+                    await sendPushToUsers(Array.from(recipients), {
+                        title: `Task ${updates.status}: ${prevTask.title || "Untitled"}`,
+                        body: `${actorName} marked this ${updates.status}`,
+                        tag: `task-${id}`,
+                        url: `/dashboard?task=${id}`,
+                        type: "task",
+                    })
+                } catch (pushErr) {
+                    console.error("[task PATCH push] failed:", pushErr)
+                }
+            })()
+        }
 
         return NextResponse.json(data || {})
     } catch (error) {

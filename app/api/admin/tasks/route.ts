@@ -5,7 +5,10 @@ import { APP_CONFIG } from "@/lib/config"
 import { createTaskSchema } from "@/lib/schemas"
 import { getEmailForUser, sendTaskAssignedEmail } from "@/lib/email"
 import { hasPermission, isAdminRole } from "@/lib/permissions"
+import { sendPushToUsers } from "@/lib/push"
 import type { UserProfile } from "@/lib/types"
+
+export const runtime = "nodejs"
 
 // Roles a non-admin caller can assign tasks to (i.e. anyone non-admin).
 // Admins cannot be assigned tasks. VAs CAN be assigned tasks (by themselves,
@@ -312,8 +315,23 @@ export async function POST(request: NextRequest) {
               })
             })
           )
+
+          // Push notification on task assignment (skip self-assignment)
+          const pushTargets = finalAssigneeIds.filter((id) => id !== user.id)
+          if (pushTargets.length > 0 && task?.id) {
+            const assignerName = assignerProfile?.full_name || "Someone"
+            await sendPushToUsers(pushTargets, {
+              title: `New task: ${taskData.title || "Untitled"}`,
+              body: projectName
+                ? `Assigned by ${assignerName} · ${projectName}`
+                : `Assigned by ${assignerName}`,
+              tag: `task-${task.id}`,
+              url: `/dashboard?task=${task.id}`,
+              type: "task",
+            })
+          }
         } catch (emailErr) {
-          console.error("[Tasks POST] Email notification failed:", emailErr)
+          console.error("[Tasks POST] Email/push notification failed:", emailErr)
         }
       })()
     }
@@ -557,9 +575,68 @@ export async function PATCH(request: NextRequest) {
     // Sync the junction table when the caller actually edited the assignee
     // list. We only touch it if `assignee_ids` was passed (multi-select) or
     // when `assigned_to` was the only field changed.
+    let prevAssigneeIds: string[] = []
     if (callerCanReassign && (assigneeIdsField || typeof body.assigned_to === "string")) {
+      const { data: prevLinks } = await admin
+        .from("task_assignees")
+        .select("user_id")
+        .eq("task_id", id)
+      prevAssigneeIds = (prevLinks || []).map((l) => l.user_id)
       await syncTaskAssignees(admin, id, requestedAssigneeIds)
     }
+
+    // Push notifications: status changes + reassignment.
+    ;(async () => {
+      try {
+        const statusChanged =
+          typeof body.status === "string" && body.status !== existingTask.status
+        const newAssignees = requestedAssigneeIds.filter(
+          (uid) => !prevAssigneeIds.includes(uid) && uid !== user.id
+        )
+
+        if (statusChanged) {
+          const recipients = new Set<string>()
+          if (existingTask.created_by && existingTask.created_by !== user.id) {
+            recipients.add(existingTask.created_by)
+          }
+          if (existingTask.assigned_to && existingTask.assigned_to !== user.id) {
+            recipients.add(existingTask.assigned_to)
+          }
+          // Also notify any extra assignees from the junction table.
+          const { data: links } = await admin
+            .from("task_assignees")
+            .select("user_id")
+            .eq("task_id", id)
+          for (const l of links || []) {
+            if (l.user_id !== user.id) recipients.add(l.user_id)
+          }
+
+          if (recipients.size > 0) {
+            const actorName = profile?.full_name || "Someone"
+            await sendPushToUsers(Array.from(recipients), {
+              title: `Task ${body.status}: ${existingTask.title || "Untitled"}`,
+              body: `${actorName} marked this ${body.status}`,
+              tag: `task-${id}`,
+              url: `/dashboard?task=${id}`,
+              type: "task",
+            })
+          }
+        }
+
+        if (newAssignees.length > 0) {
+          const actorName = profile?.full_name || "Someone"
+          await sendPushToUsers(newAssignees, {
+            title: `New task: ${existingTask.title || "Untitled"}`,
+            body: `Assigned by ${actorName}`,
+            tag: `task-${id}`,
+            url: `/dashboard?task=${id}`,
+            type: "task",
+          })
+        }
+      } catch (pushErr) {
+        console.error("[task PATCH push] failed:", pushErr)
+      }
+    })()
 
     // Hour reconciliation: replace this user's existing time_logs for the
     // task with a single approved entry matching the corrected hours. Keeps

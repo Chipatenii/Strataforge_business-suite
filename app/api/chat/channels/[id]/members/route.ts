@@ -29,7 +29,7 @@ export async function GET(_request: NextRequest, ctx: { params: Promise<{ id: st
 
         const { data, error } = await admin
             .from("chat_channel_members")
-            .select("user_id, joined_at, user:profiles!chat_channel_members_user_id_fkey(id, full_name, avatar_url, role, email)")
+            .select("user_id, joined_at, is_muted, muted_until, user:profiles!chat_channel_members_user_id_fkey(id, full_name, avatar_url, role, email)")
             .eq("channel_id", id)
             .order("joined_at", { ascending: true })
         if (error) throw error

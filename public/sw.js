@@ -77,3 +77,80 @@ self.addEventListener('fetch', (event) => {
     )
   }
 })
+
+// ── Push notifications ─────────────────────────────────────────────────────
+
+// Returns true if any open window client is currently focused on a URL
+// containing `?chat=<channelId>` (or `&chat=…`). Used to suppress chat pushes
+// when the user already has that channel open.
+async function isChannelFocused(channelId) {
+  if (!channelId) return false
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  for (const c of clients) {
+    if (!c.focused) continue
+    try {
+      const u = new URL(c.url)
+      if (u.searchParams.get('chat') === channelId) return true
+    } catch (_) {
+      // ignore malformed URLs
+    }
+  }
+  return false
+}
+
+self.addEventListener('push', (event) => {
+  if (!event.data) return
+
+  let payload
+  try {
+    payload = event.data.json()
+  } catch (_) {
+    payload = { title: 'StrataForge', body: event.data.text() }
+  }
+
+  event.waitUntil((async () => {
+    // Skip the notification if the user already has the relevant chat channel
+    // open and focused. Task pushes are always shown.
+    if (payload.type === 'chat' && await isChannelFocused(payload.channelId)) {
+      return
+    }
+
+    const title = payload.title || 'StrataForge'
+    const options = {
+      body: payload.body || '',
+      icon: payload.icon || '/icon-192.png',
+      badge: payload.badge || '/icon-192.png',
+      tag: payload.tag,
+      renotify: !!payload.tag,
+      data: { url: payload.url || '/dashboard' },
+    }
+
+    await self.registration.showNotification(title, options)
+  })())
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/dashboard'
+
+  event.waitUntil((async () => {
+    const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    // If a tab is already open at our origin, focus it and navigate.
+    for (const c of clients) {
+      try {
+        const u = new URL(c.url)
+        const t = new URL(targetUrl, self.location.origin)
+        if (u.origin === t.origin) {
+          await c.focus()
+          if (c.navigate && u.pathname + u.search !== t.pathname + t.search) {
+            return c.navigate(t.href)
+          }
+          return
+        }
+      } catch (_) {}
+    }
+    if (self.clients.openWindow) {
+      return self.clients.openWindow(targetUrl)
+    }
+  })())
+})

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { X, Users, UserPlus, UserMinus, LogOut, Pencil } from "lucide-react"
+import { X, Users, UserPlus, UserMinus, LogOut, Pencil, Bell, BellOff } from "lucide-react"
 import { toast } from "sonner"
 import { MultiUserSelect } from "@/components/ui/multi-user-select"
 import type { ChatChannel, ChatProfileLite } from "./types"
@@ -22,23 +22,50 @@ export function ChannelInfoPanel({
     const isCreator = channel.created_by === currentUserId
     const canManage = isAdmin || isCreator
 
-    const [memberRows, setMemberRows] = useState<{ user_id: string; user: ChatProfileLite | null }[]>([])
+    const [memberRows, setMemberRows] = useState<{ user_id: string; user: ChatProfileLite | null; is_muted?: boolean; muted_until?: string | null }[]>([])
     const [loading, setLoading] = useState(true)
     const [adding, setAdding] = useState(false)
     const [pickIds, setPickIds] = useState<string[]>([])
     const [editingDesc, setEditingDesc] = useState(false)
     const [draftDesc, setDraftDesc] = useState(channel.description || "")
+    const [isMuted, setIsMuted] = useState(false)
+    const [muteSaving, setMuteSaving] = useState(false)
 
     const loadMembers = async () => {
         try {
             const res = await fetch(`/api/chat/channels/${channel.id}/members`)
-            if (res.ok) setMemberRows(await res.json())
+            if (res.ok) {
+                const rows = await res.json()
+                setMemberRows(rows)
+                const me = (rows as any[]).find(r => r.user_id === currentUserId)
+                if (me) {
+                    const until = me.muted_until ? new Date(me.muted_until).getTime() : 0
+                    setIsMuted(!!me.is_muted && (!me.muted_until || until > Date.now()))
+                }
+            }
         } finally {
             setLoading(false)
         }
     }
 
     useEffect(() => { loadMembers() }, [channel.id])
+
+    const toggleMute = async () => {
+        const next = !isMuted
+        setMuteSaving(true)
+        const res = await fetch(`/api/chat/channels/${channel.id}/mute`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ is_muted: next, muted_until: null }),
+        })
+        setMuteSaving(false)
+        if (res.ok) {
+            setIsMuted(next)
+            toast.success(next ? "Channel muted" : "Channel unmuted")
+        } else {
+            toast.error("Failed to update mute setting")
+        }
+    }
 
     const memberIds = new Set(memberRows.map(m => m.user_id))
     const addable = members.filter(m => !memberIds.has(m.id))
@@ -109,6 +136,17 @@ export function ChannelInfoPanel({
                 <div className="p-4 border-b border-slate-100 dark:border-slate-800">
                     <p className="text-xs text-slate-500 dark:text-slate-400">{channel.is_dm ? "Direct message" : channel.is_announcement ? "Announcement channel" : "Group channel"}</p>
                     <h4 className="text-base font-semibold text-slate-900 dark:text-white mt-1 break-words">{channel.name}</h4>
+                    <div className="mt-3">
+                        <button
+                            onClick={toggleMute}
+                            disabled={muteSaving}
+                            className="inline-flex items-center gap-2 text-xs font-medium px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 disabled:opacity-50"
+                        >
+                            {isMuted
+                                ? <><BellOff className="w-3.5 h-3.5" /> Notifications muted</>
+                                : <><Bell className="w-3.5 h-3.5" /> Notifications on</>}
+                        </button>
+                    </div>
                     {!channel.is_dm && (
                         <div className="mt-2">
                             {editingDesc ? (

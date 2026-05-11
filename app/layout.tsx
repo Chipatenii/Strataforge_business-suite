@@ -5,6 +5,7 @@ import { APP_NAME } from "@/lib/config"
 import { Toaster } from "sonner"
 import { ThemeProvider } from "@/components/theme-provider"
 import { SWRProvider } from "@/components/swr-provider"
+import { PushNotificationInit } from "@/components/push-notification-init"
 import "./globals.css"
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans" })
@@ -54,6 +55,7 @@ export default function RootLayout({
         >
           <SWRProvider>
             {children}
+            <PushNotificationInit />
             <Toaster richColors position="top-right" />
           </SWRProvider>
         </ThemeProvider>
