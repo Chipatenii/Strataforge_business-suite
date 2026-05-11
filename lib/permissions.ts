@@ -30,6 +30,7 @@ export type Permission =
     | "payroll:read" | "payroll:write" | "payroll:delete"
     | "task_templates:write"
     | "dashboard:my_day"
+    | "chat:read" | "chat:create_channel"
     | "system:admin"
 
 const ADMIN_PERMISSIONS: Permission[] = [
@@ -61,6 +62,7 @@ const ADMIN_PERMISSIONS: Permission[] = [
     "integrations:read", "integrations:write",
     "payroll:read", "payroll:write", "payroll:delete",
     "task_templates:write",
+    "chat:read", "chat:create_channel",
     "system:admin",
 ]
 
@@ -80,6 +82,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "accounting:read", "accounting:write",
         "payroll:read", "payroll:write",
         "org:read",
+        "chat:read",
     ],
     virtual_assistant: [
         "reports:read",
@@ -98,6 +101,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "hr:read",
         "time_off:read", "time_off:approve",
         "org:read",
+        "chat:read",
     ],
     team_member: [
         "tasks:read", "tasks:write", // Own tasks
@@ -107,6 +111,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "hr:read",
         "time_off:read", "time_off:write",
         "dashboard:my_day",
+        "chat:read",
     ],
     developer: [
         "projects:read",
@@ -118,6 +123,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "hr:read",
         "time_off:read", "time_off:write",
         "dashboard:my_day",
+        "chat:read",
     ],
     social_media_manager: [
         "projects:read",
@@ -129,6 +135,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "hr:read",
         "time_off:read", "time_off:write",
         "dashboard:my_day",
+        "chat:read",
     ],
     marketing: [
         "clients:read",
@@ -142,6 +149,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "hr:read",
         "time_off:read", "time_off:write",
         "dashboard:my_day",
+        "chat:read",
     ],
     sales: [
         "clients:read", "clients:write",
@@ -156,6 +164,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "hr:read",
         "time_off:read", "time_off:write",
         "dashboard:my_day",
+        "chat:read",
     ],
     graphic_designer: [
         "projects:read",
@@ -167,6 +176,7 @@ const ROLE_PERMISSIONS: Record<UserProfile["role"], Permission[]> = {
         "hr:read",
         "time_off:read", "time_off:write",
         "dashboard:my_day",
+        "chat:read",
     ],
     client: [
         "projects:read",

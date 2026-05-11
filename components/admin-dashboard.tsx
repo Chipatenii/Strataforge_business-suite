@@ -22,6 +22,7 @@ import { FilesView } from "@/components/dashboard-views/files-view"
 import { HRView } from "@/components/dashboard-views/hr-view"
 import { TeamPerformanceView } from "@/components/dashboard-views/team-performance-view"
 import { DailyCheckInView } from "@/components/dashboard-views/daily-checkin-view"
+import { TeamChatView } from "@/components/dashboard-views/team-chat-view"
 
 import { Task, UserProfile, Stats } from "@/lib/types"
 import { normalizeTaskStatus } from "@/lib/task-status"
@@ -35,7 +36,7 @@ import { VASOPs } from "@/components/dashboard-views/va-sops"
 import { LayoutDashboard, ListTodo, Users, Wallet } from "lucide-react"
 import { DashboardShell } from "./dashboard-shell"
 
-type AdminView = "my-day" | "overview" | "tasks" | "team" | "clients" | "deals" | "meetings" | "quotes" | "finance" | "invoices" | "projects" | "sops" | "payments" | "expenses" | "pipeline" | "sales" | "files" | "hr" | "performance" | "checkins"
+type AdminView = "my-day" | "overview" | "tasks" | "team" | "clients" | "deals" | "meetings" | "quotes" | "finance" | "invoices" | "projects" | "sops" | "payments" | "expenses" | "pipeline" | "sales" | "files" | "hr" | "performance" | "checkins" | "chat"
 
 export function AdminDashboard({
   userId,
@@ -329,6 +330,7 @@ export function AdminDashboard({
       {activeView === "performance" && <TeamPerformanceView />}
       {activeView === "team" && <TeamView userId={userId} />}
       {activeView === "checkins" && <DailyCheckInView userId={userId} userName={userName} />}
+      {activeView === "chat" && <TeamChatView userId={userId} userRole={userRole} />}
 
       {/* Modals */}
       {editingTask && (

@@ -8,7 +8,7 @@ export interface Notification {
   id: string
   admin_id: string
   user_id?: string | null
-  type: "task_completed" | "time_exceeded" | "due_date_reminder" | "pto_approved" | "pto_rejected" | "review_published" | "file_shared" | "onboarding_assigned" | "general"
+  type: "task_completed" | "time_exceeded" | "due_date_reminder" | "pto_approved" | "pto_rejected" | "review_published" | "file_shared" | "onboarding_assigned" | "general" | "chat_mention"
   message: string
   task_id: string | null
   is_read: boolean
@@ -109,7 +109,7 @@ export function subscribeToNotifications(
   const supabase = createClient()
 
   const channel = supabase
-    .channel("notifications")
+    .channel(`notifications:${adminId}`)
     .on(
       "postgres_changes",
       {
@@ -121,8 +121,22 @@ export function subscribeToNotifications(
       (payload) => {
         const notification = payload.new as Notification
         onNotification(notification)
-
-        // Show browser notification if permission granted
+        if (Notification.permission === "granted") {
+          showBrowserNotification("StrataForge Notification", notification.message)
+        }
+      },
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "notifications",
+        filter: `user_id=eq.${adminId}`,
+      },
+      (payload) => {
+        const notification = payload.new as Notification
+        onNotification(notification)
         if (Notification.permission === "granted") {
           showBrowserNotification("StrataForge Notification", notification.message)
         }
@@ -130,7 +144,6 @@ export function subscribeToNotifications(
     )
     .subscribe()
 
-  // Return unsubscribe function
   return () => {
     supabase.removeChannel(channel)
   }

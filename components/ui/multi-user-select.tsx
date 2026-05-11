@@ -83,11 +83,24 @@ export function MultiUserSelect({
 
   return (
     <div ref={containerRef} className={`relative ${className}`}>
-      <button
-        type="button"
+      <div
+        role="button"
+        tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled}
+        aria-haspopup="listbox"
+        aria-expanded={open}
         onClick={() => !disabled && setOpen((v) => !v)}
-        disabled={disabled}
-        className="mt-1 w-full min-h-10 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-left text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed"
+        onKeyDown={(e) => {
+          if (disabled) return
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault()
+            setOpen((v) => !v)
+          } else if (e.key === "Escape" && open) {
+            setOpen(false)
+            setSearch("")
+          }
+        }}
+        className={`mt-1 w-full min-h-10 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-left text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 ${disabled ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1 flex-1 min-w-0">
@@ -121,7 +134,7 @@ export function MultiUserSelect({
           </div>
           <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
         </div>
-      </button>
+      </div>
 
       {open && (
         <div className="absolute z-50 mt-1 w-full rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-lg max-h-72 overflow-hidden flex flex-col">

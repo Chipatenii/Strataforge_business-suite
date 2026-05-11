@@ -11,6 +11,7 @@ import { PipelineView } from "@/components/dashboard-views/pipeline-view"
 import { ProjectListView } from "@/components/projects/project-list-view"
 import { ProjectDetailView } from "@/components/projects/project-detail-view"
 import { DailyCheckInView } from "@/components/dashboard-views/daily-checkin-view"
+import { TeamChatView } from "@/components/dashboard-views/team-chat-view"
 import { TeamTasksView } from "@/components/dashboard-views/team-tasks-view"
 import { MeetingsView } from "@/components/dashboard-views/meetings-view"
 import { ClientsView } from "@/components/dashboard-views/clients-view"
@@ -29,7 +30,7 @@ interface VADashboardProps {
   userRole: string
 }
 
-type View = "overview" | "tasks" | "meetings" | "pipeline" | "projects" | "finance" | "sops" | "clients" | "sales" | "files" | "hr" | "checkins" | "performance"
+type View = "overview" | "tasks" | "meetings" | "pipeline" | "projects" | "finance" | "sops" | "clients" | "sales" | "files" | "hr" | "checkins" | "performance" | "chat"
 
 export function VADashboard({ userId, userName, userEmail, userRole }: VADashboardProps) {
   const supabase = createClient()
@@ -118,6 +119,7 @@ export function VADashboard({ userId, userName, userEmail, userRole }: VADashboa
       {activeView === "finance" && <VAFinance userName={userName} userRole={userRole} />}
       {activeView === "sops" && <VASOPs />}
       {activeView === "checkins" && <DailyCheckInView userId={userId} userName={userName} />}
+      {activeView === "chat" && <TeamChatView userId={userId} userRole={userRole} />}
       {activeView === "files" && <FilesView />}
       {activeView === "hr" && <HRView userRole={userRole} />}
       {activeView === "performance" && <TeamPerformanceView />}

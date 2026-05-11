@@ -19,6 +19,7 @@ import { VASOPs } from "@/components/dashboard-views/va-sops"
 import { ProjectListView } from "@/components/projects/project-list-view"
 import { ProjectDetailView } from "@/components/projects/project-detail-view"
 import { DailyCheckInView } from "@/components/dashboard-views/daily-checkin-view"
+import { TeamChatView } from "@/components/dashboard-views/team-chat-view"
 import { ActivityFeed } from "@/components/dashboard-views/activity-feed"
 import { Timer } from "@/components/timer"
 import { Task, TimeLog, UserProfile } from "@/lib/types"
@@ -267,6 +268,7 @@ export function TeamMemberDashboard({
       {activeView === "hr" && <HRView userRole={role} />}
       {activeView === "sops" && <VASOPs />}
       {activeView === "checkins" && <DailyCheckInView userId={userId} userName={userName} />}
+      {activeView === "chat" && <TeamChatView userId={userId} userRole={(profile?.role as string) || "team_member"} />}
       {activeView === "projects" && (
         selectedProjectId ? (
           <ProjectDetailView projectId={selectedProjectId} onBack={() => setSelectedProjectId(null)} />

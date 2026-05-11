@@ -3,6 +3,8 @@
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createSelfTaskSchema } from "@/lib/schemas"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
@@ -60,10 +62,9 @@ export async function approveTask(taskId: string) {
 
     if (!user) return { error: "Unauthorized" }
 
-    // Check admin role
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-    if (profile?.role !== "admin") {
-        console.warn("Non-admin user tried to approve task:", user.id)
+    if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "tasks:approve")) {
+        console.warn("User without tasks:approve permission tried to approve task:", user.id, "role:", profile?.role)
         return { error: "Forbidden" }
     }
 
@@ -98,7 +99,7 @@ export async function rejectTask(taskId: string) {
     if (!user) return { error: "Unauthorized" }
 
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-    if (profile?.role !== "admin") {
+    if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "tasks:approve")) {
         return { error: "Forbidden" }
     }
 
@@ -130,7 +131,7 @@ export async function verifyTask(taskId: string) {
     if (!user) return { error: "Unauthorized" }
 
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-    if (profile?.role !== "admin") {
+    if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "tasks:approve")) {
         return { error: "Forbidden" }
     }
 
@@ -165,7 +166,7 @@ export async function rejectCompletedTask(taskId: string, reason?: string) {
     if (!user) return { error: "Unauthorized" }
 
     const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single()
-    if (profile?.role !== "admin") {
+    if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "tasks:approve")) {
         return { error: "Forbidden" }
     }
 

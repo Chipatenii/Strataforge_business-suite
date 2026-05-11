@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Bell, X, CheckCircle2, AlertTriangle, Clock, Calendar, Star, Upload, ClipboardCheck } from "lucide-react"
+import { Bell, X, CheckCircle2, AlertTriangle, Clock, Calendar, Star, Upload, ClipboardCheck, AtSign } from "lucide-react"
 import { subscribeToNotifications } from "@/lib/notification-utils"
 import type { Notification } from "@/lib/notification-utils"
 
@@ -16,34 +16,39 @@ export function NotificationBell({ userId, isAdmin }: NotificationBellProps) {
     const [loading, setLoading] = useState(true)
 
     useEffect(() => {
-        // Notifications endpoint is admin-only — skip the fetch for other
-        // roles to avoid noisy 403s. Realtime subscription is still set up
-        // in case future notification types target non-admins.
-        if (!isAdmin) {
-            setLoading(false)
-            return
-        }
-
         loadNotifications()
 
         const unsubscribe = subscribeToNotifications(userId, (notification) => {
-            setNotifications((prev) => [notification, ...prev])
+            setNotifications((prev) => {
+                if (prev.some(n => n.id === notification.id)) return prev
+                return [notification, ...prev]
+            })
         })
 
-        return () => {
-            unsubscribe()
-        }
+        return () => { unsubscribe() }
     }, [userId, isAdmin])
 
     const loadNotifications = async () => {
         try {
-            const response = await fetch(`/api/admin/notifications?adminId=${userId}`)
-            if (!response.ok) {
-                setNotifications([])
-                return
+            // Admins fetch the full notifications stream; everyone else gets
+            // their chat mentions via a separate endpoint.
+            const endpoints = isAdmin
+                ? [`/api/admin/notifications?adminId=${userId}`, `/api/chat/notifications`]
+                : [`/api/chat/notifications`]
+
+            const responses = await Promise.all(endpoints.map(url =>
+                fetch(url).then(r => r.ok ? r.json() : []).catch(() => [])
+            ))
+            const merged: Notification[] = []
+            const seen = new Set<string>()
+            for (const arr of responses) {
+                if (!Array.isArray(arr)) continue
+                for (const n of arr) {
+                    if (!seen.has(n.id)) { seen.add(n.id); merged.push(n) }
+                }
             }
-            const data = await response.json()
-            setNotifications(Array.isArray(data) ? data : [])
+            merged.sort((a, b) => b.created_at.localeCompare(a.created_at))
+            setNotifications(merged)
         } catch (error) {
             console.error("Error loading notifications:", error)
         } finally {
@@ -51,15 +56,22 @@ export function NotificationBell({ userId, isAdmin }: NotificationBellProps) {
         }
     }
 
-    const handleMarkAsRead = async (notificationId: string) => {
+    const handleMarkAsRead = async (notification: Notification) => {
         try {
-            await fetch("/api/admin/notifications", {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ notificationId }),
-            })
-
-            setNotifications((prev) => prev.map((n) => (n.id === notificationId ? { ...n, is_read: true } : n)))
+            if (notification.type === "chat_mention") {
+                await fetch("/api/chat/notifications", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ id: notification.id }),
+                })
+            } else if (isAdmin) {
+                await fetch("/api/admin/notifications", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ notificationId: notification.id }),
+                })
+            }
+            setNotifications((prev) => prev.map((n) => (n.id === notification.id ? { ...n, is_read: true } : n)))
         } catch (error) {
             console.error("Error marking notification as read:", error)
         }
@@ -67,12 +79,20 @@ export function NotificationBell({ userId, isAdmin }: NotificationBellProps) {
 
     const handleMarkAllAsRead = async () => {
         try {
-            await fetch("/api/admin/notifications", {
-                method: "PATCH",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ adminId: userId, markAllRead: true }),
-            })
-
+            await Promise.all([
+                fetch("/api/chat/notifications", {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ markAllRead: true }),
+                }),
+                isAdmin
+                    ? fetch("/api/admin/notifications", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ adminId: userId, markAllRead: true }),
+                    })
+                    : Promise.resolve(),
+            ])
             setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })))
         } catch (error) {
             console.error("Error marking all as read:", error)
@@ -96,6 +116,8 @@ export function NotificationBell({ userId, isAdmin }: NotificationBellProps) {
                 return <Upload className="w-4 h-4 text-slate-600 dark:text-slate-400" />
             case "onboarding_assigned":
                 return <ClipboardCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+            case "chat_mention":
+                return <AtSign className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             default:
                 return <Bell className="w-4 h-4 text-slate-500 dark:text-slate-400" />
         }
@@ -157,7 +179,7 @@ export function NotificationBell({ userId, isAdmin }: NotificationBellProps) {
                                                 ? "hover:bg-slate-50 dark:hover:bg-slate-800/30"
                                                 : "bg-emerald-50/40 dark:bg-emerald-950/10 hover:bg-emerald-50/70 dark:hover:bg-emerald-950/20"
                                                 }`}
-                                            onClick={() => !notification.is_read && handleMarkAsRead(notification.id)}
+                                            onClick={() => !notification.is_read && handleMarkAsRead(notification)}
                                         >
                                             <div className="flex items-start gap-3">
                                                 <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-slate-50 dark:bg-slate-800/50 flex items-center justify-center">
