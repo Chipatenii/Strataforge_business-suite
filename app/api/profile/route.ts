@@ -2,6 +2,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
 import { updateProfileSchema } from "@/lib/schemas"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 
 export async function GET() {
   try {
@@ -51,9 +53,17 @@ export async function PATCH(request: NextRequest) {
 
     const { userId, fullName } = validation.data
 
-    // Users can only update their own profile
+    // Users can update their own profile; admins (users:write) can update anyone's.
     if (userId !== user.id) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+      const { data: requesterProfile } = await admin
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single()
+
+      if (!hasPermission(requesterProfile?.role as UserProfile["role"] | undefined, "users:write")) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+      }
     }
 
     const { data, error } = await admin

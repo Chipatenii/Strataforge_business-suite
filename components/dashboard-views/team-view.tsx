@@ -360,7 +360,7 @@ export function TeamView({ userId }: TeamViewProps) {
                                     {member.hourly_rate !== null && member.hourly_rate !== undefined && (
                                         <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
                                             <Briefcase className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                                            <span>${member.hourly_rate}/hr</span>
+                                            <span>K{member.hourly_rate}/hr</span>
                                         </div>
                                     )}
                                 </div>
