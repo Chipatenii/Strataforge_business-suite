@@ -127,7 +127,7 @@ export async function POST(request: NextRequest) {
     const origin = request.nextUrl.origin
     const acceptUrl = `${origin}/auth/accept-invite?token=${encodeURIComponent(token)}`
 
-    await sendInvitationEmail({
+    const emailResult = await sendInvitationEmail({
       to: emailRaw,
       inviterName: inviter.inviterName,
       organizationName: inviter.organizationName,
@@ -136,11 +136,18 @@ export async function POST(request: NextRequest) {
       expiresAt,
     })
 
+    if (!emailResult.success) {
+      console.warn("[invitations] email send failed:", emailResult.error)
+    }
+
     return NextResponse.json({
       id: invitation.id,
       email: emailRaw,
       role: roleRaw,
       expires_at: expiresAt.toISOString(),
+      email_sent: emailResult.success,
+      email_error: emailResult.success ? null : (emailResult.error ?? "Email could not be sent"),
+      accept_url: acceptUrl,
     })
   } catch (error) {
     console.error("[invitations] POST unexpected:", error)

@@ -27,6 +27,7 @@ interface AdminCreateTaskModalProps {
     userId: string
     userRole?: string
     taskToEdit?: Task | null
+    initialAssigneeIds?: string[]
     onOpenChange: (open: boolean) => void
     onSuccess: () => void
 }
@@ -34,7 +35,7 @@ interface AdminCreateTaskModalProps {
 const INPUT_CLS = "mt-1 rounded-lg border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900"
 const SELECT_CLS = "mt-1 w-full h-10 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 disabled:opacity-60"
 
-export function AdminCreateTaskModal({ open, members, userId, userRole, taskToEdit, onOpenChange, onSuccess }: AdminCreateTaskModalProps) {
+export function AdminCreateTaskModal({ open, members, userId, userRole, taskToEdit, initialAssigneeIds, onOpenChange, onSuccess }: AdminCreateTaskModalProps) {
     const isEditMode = !!taskToEdit
 
     const defaultStatus = (userRole === "team_member" || userRole === "virtual_assistant") ? "pending_approval" : "todo"
@@ -46,6 +47,7 @@ export function AdminCreateTaskModal({ open, members, userId, userRole, taskToEd
             if (Array.isArray(stored) && stored.length > 0) return stored
             return taskToEdit.assigned_to ? [taskToEdit.assigned_to] : []
         }
+        if (initialAssigneeIds && initialAssigneeIds.length > 0) return initialAssigneeIds
         return defaultAssignedTo ? [defaultAssignedTo] : []
     }
 

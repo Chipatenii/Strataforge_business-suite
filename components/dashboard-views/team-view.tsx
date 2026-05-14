@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react"
 import useSWR from "swr"
-import { Users, Mail, Phone, Clock, Edit, Trash2, Search, Briefcase, AlertCircle, KeyRound, UserPlus } from "lucide-react"
+import { Users, Mail, Phone, Clock, Edit, Trash2, Search, Briefcase, AlertCircle, KeyRound, UserPlus, ClipboardList } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { UserProfile } from "@/lib/types"
 import { normalizeTaskStatus } from "@/lib/task-status"
@@ -11,6 +11,7 @@ import { ProfileSettingsModal } from "@/components/profile-settings-modal"
 import { ConfirmModal } from "@/components/modals/confirm-modal"
 import { AdminResetPasswordModal } from "@/components/modals/admin-reset-password-modal"
 import { InviteMemberModal } from "@/components/modals/invite-member-modal"
+import { MemberTasksDrawer } from "@/components/modals/member-tasks-drawer"
 import { toast } from "sonner"
 
 interface TeamViewProps {
@@ -88,6 +89,7 @@ export function TeamView({ userId }: TeamViewProps) {
     const [editingMember, setEditingMember] = useState<UserProfile | null>(null)
     const [resetPasswordMember, setResetPasswordMember] = useState<UserProfile | null>(null)
     const [inviteOpen, setInviteOpen] = useState(false)
+    const [tasksMember, setTasksMember] = useState<UserProfile | null>(null)
     const [confirmConfig, setConfirmConfig] = useState<{
         isOpen: boolean
         title: string
@@ -337,6 +339,18 @@ export function TeamView({ userId }: TeamViewProps) {
                                     </div>
 
                                     <div className="flex gap-0.5 shrink-0">
+                                        {canInvite && (
+                                            <button
+                                                onClick={(e) => {
+                                                    e.stopPropagation()
+                                                    setTasksMember(member)
+                                                }}
+                                                className="p-1.5 rounded-md text-slate-500 hover:text-emerald-700 dark:hover:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                                                title="View & manage tasks"
+                                            >
+                                                <ClipboardList className="w-4 h-4" />
+                                            </button>
+                                        )}
                                         <button
                                             onClick={(e) => {
                                                 e.stopPropagation()
@@ -467,6 +481,17 @@ export function TeamView({ userId }: TeamViewProps) {
                 open={inviteOpen}
                 onOpenChange={setInviteOpen}
                 onInvited={loadData}
+            />
+
+            <MemberTasksDrawer
+                open={!!tasksMember}
+                member={tasksMember}
+                tasks={tasks}
+                members={members}
+                userId={userId}
+                userRole={currentUserRole || "admin"}
+                onOpenChange={(open) => { if (!open) setTasksMember(null) }}
+                onChanged={loadData}
             />
         </div>
     )
