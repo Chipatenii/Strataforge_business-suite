@@ -36,10 +36,21 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser()
 
-  // Redirect unauthenticated users to login (except for auth pages and API routes)
-  if (!user && !request.nextUrl.pathname.startsWith("/auth") && !request.nextUrl.pathname.startsWith("/api") && request.nextUrl.pathname !== "/") {
+  // Redirect unauthenticated users to login (except for auth pages and API routes).
+  // Client portal requests go to the dedicated client login page; everything else uses the staff login.
+  const pathname = request.nextUrl.pathname
+  const isClientPortalLogin = pathname === "/client-portal/login"
+  const isClientPortal = pathname === "/client-portal" || pathname.startsWith("/client-portal/")
+
+  if (
+    !user &&
+    !pathname.startsWith("/auth") &&
+    !pathname.startsWith("/api") &&
+    !isClientPortalLogin &&
+    pathname !== "/"
+  ) {
     const url = request.nextUrl.clone()
-    url.pathname = "/auth/login"
+    url.pathname = isClientPortal ? "/client-portal/login" : "/auth/login"
     return NextResponse.redirect(url)
   }
 

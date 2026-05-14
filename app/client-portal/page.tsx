@@ -11,7 +11,7 @@ export default async function ClientPortalPage() {
     } = await supabase.auth.getUser()
 
     if (!user) {
-        redirect("/auth/login")
+        redirect("/client-portal/login")
     }
 
     const { data: profile } = await supabase
