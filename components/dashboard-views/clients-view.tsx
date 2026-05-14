@@ -3,16 +3,29 @@
 import { useState } from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
-import { Users, Search, Globe, Facebook, Instagram, Phone, Mail, MapPin, Sparkles, UserPlus, Key, Edit } from "lucide-react"
+import { Users, Search, Globe, Facebook, Instagram, Phone, Mail, MapPin, Sparkles, UserPlus, Key, Edit, Copy } from "lucide-react"
 import { Client } from "@/lib/types"
 import { AdminCreateClientModal } from "@/components/modals/admin-create-client-modal"
 import { ConfirmModal } from "@/components/modals/confirm-modal"
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog"
 
 export function ClientsView() {
     const [showCreateModal, setShowCreateModal] = useState(false)
     const [searchTerm, setSearchTerm] = useState("")
     const [editingClient, setEditingClient] = useState<Client | null>(null)
     const [inviteConfirm, setInviteConfirm] = useState<{ open: boolean; clientId: string }>({ open: false, clientId: "" })
+    const [inviteResult, setInviteResult] = useState<{
+        open: boolean
+        link: string
+        linkType: "invite" | "recovery"
+    }>({ open: false, link: "", linkType: "invite" })
 
     const fetcher = (url: string) => fetch(url).then(res => res.json())
     const { data: clients = [], isLoading: loading, mutate: fetchClients } = useSWR<Client[]>("/api/admin/clients", fetcher)
@@ -41,13 +54,35 @@ export function ClientsView() {
             const response = await fetch(`/api/admin/clients/${inviteConfirm.clientId}/invite`, { method: "POST" })
             const data = await response.json()
             if (!response.ok) {
-                toast.error(data.error || "Failed to send invitation")
-            } else {
-                toast.success("Invitation sent successfully!")
+                toast.error(data.error || "Failed to generate invite link")
+                return
             }
+            if (!data.action_link) {
+                toast.error("Link could not be generated. Please try again.")
+                return
+            }
+            toast.success(
+                data.link_type === "recovery"
+                    ? "This client already has an account — generated a password reset link instead."
+                    : "Invitation link generated. Copy and send it to the client.",
+            )
+            setInviteResult({
+                open: true,
+                link: data.action_link,
+                linkType: data.link_type ?? "invite",
+            })
         } catch (error) {
             console.error("Error inviting client:", error)
             toast.error("An unexpected error occurred.")
+        }
+    }
+
+    const copyInviteLink = async () => {
+        try {
+            await navigator.clipboard.writeText(inviteResult.link)
+            toast.success("Link copied")
+        } catch {
+            toast.error("Could not copy. Select the link manually.")
         }
     }
 
@@ -213,10 +248,67 @@ export function ClientsView() {
                 open={inviteConfirm.open}
                 onOpenChange={(open) => setInviteConfirm(prev => ({ ...prev, open }))}
                 title="Invite client to portal"
-                description="Are you sure you want to invite this client? They will receive an email to set their password."
-                confirmText="Send invitation"
+                description="Generate a one-time link for this client to set their password. You'll copy the link and send it to them yourself (WhatsApp, email, etc.)."
+                confirmText="Generate link"
                 onConfirm={doInvite}
             />
+
+            <Dialog
+                open={inviteResult.open}
+                onOpenChange={(open) => setInviteResult(prev => ({ ...prev, open }))}
+            >
+                <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <Key className="w-4 h-4 text-emerald-700" />
+                            {inviteResult.linkType === "recovery"
+                                ? "Password reset link generated"
+                                : "Invitation link generated"}
+                        </DialogTitle>
+                        <DialogDescription className="text-slate-500 dark:text-slate-400">
+                            {inviteResult.linkType === "recovery"
+                                ? "This client already has an account. Send them this one-time link to set a new password."
+                                : "Send this one-time link to the client. Opening it lets them set a password and sign in to the portal."}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/30 p-3">
+                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+                            One-time link
+                        </p>
+                        <div className="flex items-center gap-2">
+                            <input
+                                readOnly
+                                value={inviteResult.link}
+                                onFocus={(e) => e.currentTarget.select()}
+                                className="flex-1 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2 py-1.5 text-slate-700 dark:text-slate-300"
+                            />
+                            <button
+                                type="button"
+                                onClick={copyInviteLink}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold"
+                                title="Copy link"
+                            >
+                                <Copy className="w-3.5 h-3.5" /> Copy
+                            </button>
+                        </div>
+                    </div>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                        The link expires after a single use or after the timeout set in your Supabase project (usually 1 hour for invites, 24 hours for password recovery).
+                    </p>
+
+                    <DialogFooter>
+                        <button
+                            type="button"
+                            onClick={() => setInviteResult(prev => ({ ...prev, open: false }))}
+                            className="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                            Done
+                        </button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     )
 }

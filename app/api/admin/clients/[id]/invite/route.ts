@@ -45,48 +45,105 @@ export async function POST(
       return NextResponse.json({ error: "Client does not have an email address on file. Please update their profile first." }, { status: 400 })
     }
 
-    // 3. Send Invitation via Supabase Auth Admin
-    const { data: inviteData, error: inviteError } = await admin.auth.admin.inviteUserByEmail(
-      clientData.email,
-      {
-        data: {
-          full_name: clientData.name, // Pass the name so triggers or emails can use it
-        }
+    // 3. Generate an invite link using the token_hash flow so the recipient
+    //    can use it from any browser (PKCE links fail for admin-initiated flows
+    //    because no verifier cookie exists in the recipient's browser).
+    const origin =
+      request.headers.get("origin") ||
+      request.nextUrl.origin ||
+      ""
+    const redirectTo = `${origin}/auth/callback?next=/auth/reset-password`
+
+    let linkData: Awaited<ReturnType<typeof admin.auth.admin.generateLink>>["data"] | null = null
+    let linkType: "invite" | "recovery" = "invite"
+
+    const inviteResult = await admin.auth.admin.generateLink({
+      type: "invite",
+      email: clientData.email,
+      options: {
+        data: { full_name: clientData.name },
+        redirectTo,
+      },
+    })
+
+    if (inviteResult.error) {
+      const msg = inviteResult.error.message.toLowerCase()
+      const userAlreadyExists =
+        msg.includes("already") || msg.includes("registered") || msg.includes("exists")
+
+      if (!userAlreadyExists) {
+        console.error("Error generating invite link:", inviteResult.error)
+        return NextResponse.json(
+          { error: `Failed to invite user: ${inviteResult.error.message}` },
+          { status: 500 },
+        )
       }
-    )
 
-    if (inviteError) {
-      console.error("Error sending invite:", inviteError)
-      
-      // If the user already exists in auth.users, inviteError might just mean they are already signed up. 
-      // We can try to fetch them and just forcefully update the profile, but for safety, we return the error.
-      return NextResponse.json({ error: `Failed to invite user: ${inviteError.message}` }, { status: 500 })
+      // Client already has an account — fall back to a recovery (password reset) link.
+      const recoveryResult = await admin.auth.admin.generateLink({
+        type: "recovery",
+        email: clientData.email,
+        options: { redirectTo },
+      })
+
+      if (recoveryResult.error) {
+        console.error("Error generating recovery link:", recoveryResult.error)
+        return NextResponse.json(
+          { error: `Failed to generate link: ${recoveryResult.error.message}` },
+          { status: 500 },
+        )
+      }
+
+      linkData = recoveryResult.data
+      linkType = "recovery"
+    } else {
+      linkData = inviteResult.data
     }
 
-    // 4. Upsert the Profile record as a 'client' role
-    // Sometimes database triggers create a profile automatically when a user is invited.
-    // We execute an upsert just in case, or to forcefully stitch their generated auth ID to our specific client ID.
-    if (inviteData?.user?.id) {
-        const { error: profileError } = await admin
-            .from("profiles")
-            .upsert({
-                id: inviteData.user.id,
-                full_name: clientData.name,
-                email: clientData.email,
-                role: "client",
-                client_id: clientId,
-            }, { onConflict: "id" })
+    const userId = linkData?.user?.id
 
-        if (profileError) {
-            console.error("Error creating/updating client profile:", profileError)
-            return NextResponse.json({ error: "Invited user but failed to configure their client profile permissions." }, { status: 500 })
-        }
+    // 4. Upsert the profile as a 'client' role so the recipient lands on the
+    //    client portal after sign-in. A DB trigger may already create the profile;
+    //    upsert ensures our role + client_id mapping wins.
+    if (userId) {
+      const { error: profileError } = await admin
+        .from("profiles")
+        .upsert(
+          {
+            id: userId,
+            full_name: clientData.name,
+            email: clientData.email,
+            role: "client",
+            client_id: clientId,
+          },
+          { onConflict: "id" },
+        )
+
+      if (profileError) {
+        console.error("Error creating/updating client profile:", profileError)
+        return NextResponse.json(
+          { error: "Generated link but failed to configure their client profile permissions." },
+          { status: 500 },
+        )
+      }
     }
+
+    // 5. Build the token_hash callback URL — our /auth/callback handler runs
+    //    verifyOtp on it, which works regardless of where the recipient opens it.
+    const hashedToken = linkData?.properties?.hashed_token
+    const safeLink = hashedToken
+      ? `${origin}/auth/callback?token_hash=${hashedToken}&type=${linkType}&next=/auth/reset-password`
+      : (linkData?.properties?.action_link ?? null)
 
     return NextResponse.json({
-        success: true,
-        message: "Invitation sent successfully!",
-        user: inviteData?.user
+      success: true,
+      message:
+        linkType === "invite"
+          ? "Invitation link generated. Copy and send it to the client."
+          : "Client already has an account. Generated a password reset link instead.",
+      link_type: linkType,
+      action_link: safeLink,
+      user: linkData?.user,
     })
 
   } catch (error) {

@@ -69,7 +69,7 @@ export function AdminResetPasswordModal({ open, memberId, memberName, memberEmai
         toast.success(`Password updated for ${memberName}.`)
         handleClose(false)
       } else {
-        toast.success(`Reset link generated. Supabase will email ${memberEmail}.`)
+        toast.success(`Reset link generated. Copy and share it with ${memberName}.`)
         if (data.action_link) setActionLink(data.action_link)
       }
     } catch (err: any) {
@@ -154,13 +154,13 @@ export function AdminResetPasswordModal({ open, memberId, memberName, memberEmai
           ) : (
             <div className="space-y-3">
               <p className="text-sm text-slate-600 dark:text-slate-400">
-                Supabase will email <strong>{memberEmail}</strong> with a one-time link
-                that opens the password reset page.
+                Generate a one-time link, then copy it and send it to <strong>{memberEmail}</strong>{" "}
+                via your own channel (WhatsApp, email, etc.). It opens the password reset page.
               </p>
               {actionLink && (
                 <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/30 p-3">
                   <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">
-                    Direct link (copy if email fails)
+                    One-time reset link — copy and send to the user
                   </p>
                   <div className="flex items-center gap-2">
                     <input

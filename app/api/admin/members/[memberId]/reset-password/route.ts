@@ -98,6 +98,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: error.message }, { status: 500 })
     }
 
+    // Supabase's returned `action_link` uses PKCE (`?code=...`), which requires
+    // a verifier cookie set on the recipient's browser when the flow began.
+    // Admin-initiated flows have no such verifier, so the link always fails.
+    // Rebuild the link using `token_hash` + `type` so our callback can use
+    // verifyOtp instead.
+    const hashedToken = data?.properties?.hashed_token
+    const safeLink = hashedToken
+      ? `${origin}/auth/callback?token_hash=${hashedToken}&type=recovery&next=/auth/reset-password`
+      : (data?.properties?.action_link ?? null)
+
     await admin.from("activity_logs").insert({
       actor_user_id: user.id,
       action: "password_reset_link_sent",
@@ -109,7 +119,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({
       success: true,
       mode: "link",
-      action_link: data?.properties?.action_link ?? null,
+      action_link: safeLink,
     })
   } catch (error) {
     console.error("Error resetting password:", error)

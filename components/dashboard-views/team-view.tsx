@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from "react"
 import useSWR from "swr"
-import { Users, Mail, Phone, Clock, Edit, Trash2, Search, Briefcase, AlertCircle, KeyRound } from "lucide-react"
+import { Users, Mail, Phone, Clock, Edit, Trash2, Search, Briefcase, AlertCircle, KeyRound, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { UserProfile } from "@/lib/types"
 import { normalizeTaskStatus } from "@/lib/task-status"
@@ -10,6 +10,7 @@ import { useRealtimeSubscription } from "@/hooks/use-realtime-subscription"
 import { ProfileSettingsModal } from "@/components/profile-settings-modal"
 import { ConfirmModal } from "@/components/modals/confirm-modal"
 import { AdminResetPasswordModal } from "@/components/modals/admin-reset-password-modal"
+import { InviteMemberModal } from "@/components/modals/invite-member-modal"
 import { toast } from "sonner"
 
 interface TeamViewProps {
@@ -86,6 +87,7 @@ export function TeamView({ userId }: TeamViewProps) {
     const [roleFilter, setRoleFilter] = useState("all")
     const [editingMember, setEditingMember] = useState<UserProfile | null>(null)
     const [resetPasswordMember, setResetPasswordMember] = useState<UserProfile | null>(null)
+    const [inviteOpen, setInviteOpen] = useState(false)
     const [confirmConfig, setConfirmConfig] = useState<{
         isOpen: boolean
         title: string
@@ -176,6 +178,12 @@ export function TeamView({ userId }: TeamViewProps) {
         return ROLE_FILTERS.filter(f => f.id === "all" || memberRoles.has(f.id))
     }, [members])
 
+    const currentUserRole = useMemo(
+        () => members.find(m => m.id === userId)?.role?.toLowerCase(),
+        [members, userId],
+    )
+    const canInvite = currentUserRole === "admin" || currentUserRole === "owner"
+
     if (loading) return <TeamSkeleton />
 
     if (error) {
@@ -194,9 +202,20 @@ export function TeamView({ userId }: TeamViewProps) {
     return (
         <div className="space-y-6 animate-fade-in">
             {/* Page header */}
-            <div>
-                <h1 className="text-2xl md:text-[28px] font-bold text-slate-900 dark:text-white tracking-tight">Team</h1>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage team roles, assignments, and performance.</p>
+            <div className="flex items-start justify-between gap-4 flex-wrap">
+                <div>
+                    <h1 className="text-2xl md:text-[28px] font-bold text-slate-900 dark:text-white tracking-tight">Team</h1>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Manage team roles, assignments, and performance.</p>
+                </div>
+                {canInvite && (
+                    <button
+                        onClick={() => setInviteOpen(true)}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+                    >
+                        <UserPlus className="w-4 h-4" />
+                        Invite member
+                    </button>
+                )}
             </div>
 
             {/* KPI strip */}
@@ -248,9 +267,18 @@ export function TeamView({ userId }: TeamViewProps) {
                         <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-1">
                             {members.length === 0 ? "No team members found" : "No matching members"}
                         </h3>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                        <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
                             {members.length === 0 ? "Invite members to grow your team." : "Try adjusting your search or filters."}
                         </p>
+                        {members.length === 0 && canInvite && (
+                            <button
+                                onClick={() => setInviteOpen(true)}
+                                className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors"
+                            >
+                                <UserPlus className="w-4 h-4" />
+                                Invite member
+                            </button>
+                        )}
                     </div>
                 ) : (
                     filteredMembers.map((member) => {
@@ -434,6 +462,12 @@ export function TeamView({ userId }: TeamViewProps) {
                     onOpenChange={(open) => { if (!open) setResetPasswordMember(null) }}
                 />
             )}
+
+            <InviteMemberModal
+                open={inviteOpen}
+                onOpenChange={setInviteOpen}
+                onInvited={loadData}
+            />
         </div>
     )
 }
