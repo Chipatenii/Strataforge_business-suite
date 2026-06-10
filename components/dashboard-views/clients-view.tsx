@@ -257,7 +257,7 @@ export function ClientsView() {
                 open={inviteResult.open}
                 onOpenChange={(open) => setInviteResult(prev => ({ ...prev, open }))}
             >
-                <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-lg">
+                <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                             <Key className="w-4 h-4 text-emerald-700" />

@@ -419,7 +419,7 @@ export function VASOPs() {
 
             {/* Create / Edit Modal */}
             <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
-                <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
+                <DialogContent className="sm:max-w-2xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="text-xl font-bold text-slate-900 dark:text-white">{editingSOP ? "Edit SOP" : "Create SOP"}</DialogTitle>
                     </DialogHeader>
@@ -539,7 +539,7 @@ export function VASOPs() {
 
             {/* View Modal */}
             <Dialog open={!!selectedSOP} onOpenChange={o => !o && setSelectedSOP(null)}>
-                <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
                     <DialogHeader className="border-b border-slate-100 dark:border-slate-800 pb-4">
                         <div className="flex items-center gap-2 flex-wrap mb-2">
                             <span className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/30 px-2 py-0.5 rounded-md">
@@ -628,7 +628,7 @@ export function VASOPs() {
 
             {/* Delete Confirm */}
             <Dialog open={!!deletingId} onOpenChange={o => !o && setDeletingId(null)}>
-                <DialogContent className="max-w-sm bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <DialogContent className="sm:max-w-sm bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">Delete SOP?</DialogTitle>
                     </DialogHeader>

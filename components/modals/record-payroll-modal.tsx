@@ -85,7 +85,7 @@ export function RecordPayrollModal({ open, onOpenChange, onSuccess, member, peri
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <DialogContent className="sm:max-w-md rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                 <DialogHeader>
                     <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">
                         Record Payment for {member.name}

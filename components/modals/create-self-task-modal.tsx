@@ -117,7 +117,7 @@ export function CreateSelfTaskModal({ open, onOpenChange, onSuccess, taskToEdit 
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-lg max-h-[90vh] overflow-y-auto">
+            <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-lg max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">
                         {taskToEdit ? "Edit Task" : "Create New Task"}

@@ -33,7 +33,7 @@ export function AdminReviewTaskModal({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+            <DialogContent className="sm:max-w-lg rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
                 <DialogHeader>
                     <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center justify-between gap-3">
                         <span>{canVerify ? "Verify Task" : "Review Task Request"}</span>

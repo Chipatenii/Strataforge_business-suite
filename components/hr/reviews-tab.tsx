@@ -142,7 +142,7 @@ export function ReviewsTab({ isAdmin, members }: ReviewsTabProps) {
             )}
 
             <Dialog open={!!viewingReview} onOpenChange={o => !o && setViewingReview(null)}>
-                <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 max-h-[85vh] overflow-y-auto">
+                <DialogContent className="sm:max-w-2xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 max-h-[85vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">
                             Review: {viewingReview?.user?.full_name} — {viewingReview?.review_period}
@@ -185,7 +185,7 @@ export function ReviewsTab({ isAdmin, members }: ReviewsTabProps) {
             </Dialog>
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
+                <DialogContent className="sm:max-w-2xl bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">New Performance Review</DialogTitle>
                     </DialogHeader>

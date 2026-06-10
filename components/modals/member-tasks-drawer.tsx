@@ -226,7 +226,7 @@ export function MemberTasksDrawer({ open, member, tasks, members, userId, userRo
     return (
         <>
             <Dialog open={open} onOpenChange={onOpenChange}>
-                <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
+                <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-3xl max-h-[90vh] overflow-hidden flex flex-col">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
                             <ClipboardList className="w-4 h-4 text-emerald-700" />

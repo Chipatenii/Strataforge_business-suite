@@ -163,7 +163,8 @@ function JournalTab() {
                                 <span className="text-sm font-semibold text-slate-900 dark:text-white">{formatZMW(totalDebit)}</span>
                             </div>
                             {entry.memo && <div className="px-5 py-2 text-sm text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">{entry.memo}</div>}
-                            <table className="w-full text-sm">
+                            <div className="overflow-x-auto">
+                            <table className="w-full min-w-[480px] text-sm">
                                 <thead className="bg-slate-50/50 dark:bg-slate-800/20">
                                     <tr className="text-slate-500 dark:text-slate-400">
                                         <th className="text-left px-5 py-2 font-medium text-xs uppercase tracking-wide">Account</th>
@@ -185,6 +186,7 @@ function JournalTab() {
                                     ))}
                                 </tbody>
                             </table>
+                            </div>
                         </div>
                     )
                 })}
@@ -234,7 +236,8 @@ function TrialBalanceTab() {
             {isLoading && <div className="text-slate-500 dark:text-slate-400 p-6 text-sm">Loading…</div>}
 
             <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-                <table className="w-full text-sm">
+                <div className="overflow-x-auto">
+                <table className="w-full min-w-[640px] text-sm">
                     <thead className="bg-slate-50 dark:bg-slate-800/50">
                         <tr className="text-slate-500 dark:text-slate-400">
                             <th className="text-left px-5 py-2.5 font-medium text-xs uppercase tracking-wide w-24">Code</th>
@@ -266,6 +269,7 @@ function TrialBalanceTab() {
                         )}
                     </tbody>
                 </table>
+                </div>
                 {!isLoading && (rows || []).length === 0 && (
                     <div className="text-center text-sm text-slate-500 dark:text-slate-400 p-12">No activity yet.</div>
                 )}

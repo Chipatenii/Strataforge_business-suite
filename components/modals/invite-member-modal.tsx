@@ -92,7 +92,7 @@ export function InviteMemberModal({ open, onOpenChange, onInvited }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-md">
+      <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <UserPlus className="w-4 h-4 text-emerald-700" />

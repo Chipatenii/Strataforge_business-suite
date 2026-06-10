@@ -79,7 +79,7 @@ export function AttachmentList({ entityType, entityId, trigger }: AttachmentList
             <DialogTrigger asChild>
                 {trigger || defaultTrigger}
             </DialogTrigger>
-            <DialogContent className="max-w-md bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+            <DialogContent className="sm:max-w-md bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
                         <Paperclip className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />

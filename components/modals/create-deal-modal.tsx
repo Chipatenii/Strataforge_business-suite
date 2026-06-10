@@ -103,7 +103,7 @@ export function CreateDealModal({ open, onOpenChange, onSuccess, initialData }: 
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-lg">
+            <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">
                         {initialData?.id ? "Edit Deal" : "New Deal"}

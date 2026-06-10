@@ -193,7 +193,7 @@ export function OnboardingTab({ isAdmin }: OnboardingTabProps) {
             )}
 
             <Dialog open={showForm} onOpenChange={setShowForm}>
-                <DialogContent className="max-w-md bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+                <DialogContent className="sm:max-w-md bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">Add Onboarding Task</DialogTitle>
                     </DialogHeader>

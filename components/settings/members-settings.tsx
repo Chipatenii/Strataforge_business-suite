@@ -100,20 +100,20 @@ export function MembersSettings({
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="max-w-4xl mx-auto p-6 sm:p-10 space-y-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      <div className="max-w-4xl mx-auto p-4 sm:p-10 space-y-8">
         <header>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Members</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Invite team members to <span className="font-medium text-slate-700">{organizationName}</span>.
-            You're signed in as <span className="font-medium text-slate-700">{fmtRole(callerRole)}</span>.
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">Members</h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Invite team members to <span className="font-medium text-slate-700 dark:text-slate-200">{organizationName}</span>.
+            You're signed in as <span className="font-medium text-slate-700 dark:text-slate-200">{fmtRole(callerRole)}</span>.
           </p>
         </header>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-6">
+        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6">
           <div className="flex items-center gap-2 mb-4">
-            <UserPlus className="w-5 h-5 text-emerald-700" />
-            <h2 className="text-base font-semibold text-slate-900">Invite a team member</h2>
+            <UserPlus className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Invite a team member</h2>
           </div>
 
           <form onSubmit={handleSend} className="grid sm:grid-cols-[1fr_220px_auto] gap-3">
@@ -123,12 +123,12 @@ export function MembersSettings({
               onChange={(e) => setEmail(e.target.value)}
               required
               placeholder="teammate@company.com"
-              className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+              className="px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
             />
             <select
               value={role}
               onChange={(e) => setRole(e.target.value)}
-              className="px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
+              className="px-4 py-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20"
             >
               {invitableRoles.map((r) => (
                 <option key={r} value={r}>{fmtRole(r)}</option>
@@ -147,7 +147,7 @@ export function MembersSettings({
           {feedback && (
             <p
               className={`text-sm mt-3 ${
-                feedback.kind === "ok" ? "text-emerald-700" : "text-rose-700"
+                feedback.kind === "ok" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
               }`}
             >
               {feedback.msg}
@@ -155,29 +155,29 @@ export function MembersSettings({
           )}
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white">
+        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="p-6 pb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Clock className="w-5 h-5 text-slate-500" />
-              <h2 className="text-base font-semibold text-slate-900">Pending invitations</h2>
+              <Clock className="w-5 h-5 text-slate-500 dark:text-slate-400" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">Pending invitations</h2>
             </div>
-            <span className="text-xs text-slate-500">{invitations.length}</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">{invitations.length}</span>
           </div>
           {invitations.length === 0 ? (
-            <p className="px-6 pb-6 text-sm text-slate-500">No pending invitations.</p>
+            <p className="px-6 pb-6 text-sm text-slate-500 dark:text-slate-400">No pending invitations.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
               {invitations.map((inv) => (
                 <li key={inv.id} className="px-6 py-3 flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-medium text-slate-900">{inv.email}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-sm font-medium text-slate-900 dark:text-white">{inv.email}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
                       {fmtRole(inv.role)} · expires {new Date(inv.expires_at).toLocaleDateString()}
                     </p>
                   </div>
                   <button
                     onClick={() => handleRevoke(inv.id)}
-                    className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-rose-700"
+                    className="inline-flex items-center gap-1 text-sm text-slate-500 dark:text-slate-400 hover:text-rose-700 dark:hover:text-rose-400"
                     title="Revoke invitation"
                   >
                     <X className="w-4 h-4" />
@@ -189,22 +189,22 @@ export function MembersSettings({
           )}
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white">
+        <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
           <div className="p-6 pb-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Shield className="w-5 h-5 text-slate-500" />
-              <h2 className="text-base font-semibold text-slate-900">Members</h2>
+              <Shield className="w-5 h-5 text-slate-500 dark:text-slate-400" />
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">Members</h2>
             </div>
-            <span className="text-xs text-slate-500">{members.length}</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">{members.length}</span>
           </div>
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-slate-100 dark:divide-slate-800">
             {members.map((m) => (
               <li key={m.user_id} className="px-6 py-3 flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-slate-900">{m.full_name || m.email}</p>
-                  <p className="text-xs text-slate-500">{m.email}</p>
+                  <p className="text-sm font-medium text-slate-900 dark:text-white">{m.full_name || m.email}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{m.email}</p>
                 </div>
-                <span className="text-xs px-2 py-1 rounded-md bg-slate-100 text-slate-700 font-medium">
+                <span className="text-xs px-2 py-1 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-medium">
                   {fmtRole(m.role)}
                 </span>
               </li>

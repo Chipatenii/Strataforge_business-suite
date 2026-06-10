@@ -45,7 +45,7 @@ export default async function ClientPortalPage() {
     return (
         <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
             <Header />
-            <div className="max-w-7xl mx-auto space-y-6 p-6 pt-10">
+            <div className="max-w-7xl mx-auto space-y-6 p-4 md:p-6 pt-6 md:pt-10">
                 {/* Page header */}
                 <div className="flex items-start justify-between gap-4 pb-2">
                     <div>

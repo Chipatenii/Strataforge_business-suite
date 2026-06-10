@@ -144,7 +144,7 @@ export function NotificationBell({ userId, isAdmin }: NotificationBellProps) {
                 <>
                     <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
 
-                    <div className="absolute right-0 mt-2 w-96 max-h-[32rem] bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 z-50 overflow-hidden shadow-lg">
+                    <div className="absolute right-0 mt-2 w-96 max-w-[calc(100vw-2rem)] max-h-[min(32rem,calc(100dvh-6rem))] bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 z-50 overflow-hidden shadow-lg">
                         <div className="flex items-center justify-between p-4 border-b border-slate-100 dark:border-slate-800">
                             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Notifications</h3>
                             <div className="flex items-center gap-2">

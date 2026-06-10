@@ -107,7 +107,7 @@ export function AdminCreateClientModal({ open, onOpenChange, onSuccess, client }
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 max-w-lg">
+            <DialogContent className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle className="text-lg font-bold text-slate-900 dark:text-white">
                         {client ? "Edit Client" : "Add New Client"}
@@ -194,7 +194,7 @@ export function AdminCreateClientModal({ open, onOpenChange, onSuccess, client }
                         />
                     </div>
 
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <Label htmlFor="type">Type</Label>
                             <select
