@@ -4,7 +4,7 @@ import type { UserProfile } from "@/lib/types"
 import { NextRequest, NextResponse } from "next/server"
 
 // GET /api/hr/reviews — fetch performance reviews
-export async function GET(request: NextRequest) {
+export async function GET() {
     try {
         const supabase = await createClient()
         const { data: { user } } = await supabase.auth.getUser()

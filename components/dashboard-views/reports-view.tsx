@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useCallback, Fragment } from "react"
+import { useEffect, useState, Fragment } from "react"
 import useSWR from "swr"
 import { Download, Loader2, Pencil, Trash2 } from "lucide-react"
 import { PDFService } from "@/lib/pdf-service"
@@ -117,7 +117,7 @@ export function ReportsView({ hideHeader = false }: { hideHeader?: boolean }) {
 }
 
 import { toast } from "sonner"
-import { DollarSign, TrendingUp, TrendingDown, AlertCircle, Users as UsersIcon, PieChart } from "lucide-react"
+import { DollarSign, TrendingUp, TrendingDown, AlertCircle } from "lucide-react"
 
 function FinancialReports() {
     const [dateRange, setDateRange] = useState(() => {

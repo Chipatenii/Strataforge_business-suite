@@ -22,23 +22,23 @@ export function Header() {
   const supabase = createClient()
 
   useEffect(() => {
-    checkUser()
-  }, [])
+    const checkUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser()
+      if (user) {
+        setUser(user)
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single()
 
-  const checkUser = async () => {
-    const { data: { user } } = await supabase.auth.getUser()
-    if (user) {
-      setUser(user)
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single()
-
-      setIsAdmin(isAdminRole(profile?.role as UserProfile["role"] | undefined))
-      setIsClient(profile?.role === "client")
+        setIsAdmin(isAdminRole(profile?.role as UserProfile["role"] | undefined))
+        setIsClient(profile?.role === "client")
+      }
     }
-  }
+    checkUser()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const handleLogout = async () => {
     await supabase.auth.signOut()

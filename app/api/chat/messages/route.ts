@@ -49,8 +49,8 @@ export async function GET(request: NextRequest) {
         if (error) throw error
 
         const ids = (messages || []).map(m => m.id)
-        let reactionsByMsg: Record<string, any[]> = {}
-        let attachmentsByMsg: Record<string, any[]> = {}
+        const reactionsByMsg: Record<string, any[]> = {}
+        const attachmentsByMsg: Record<string, any[]> = {}
 
         if (ids.length > 0) {
             const [{ data: reactions }, { data: attachments }] = await Promise.all([

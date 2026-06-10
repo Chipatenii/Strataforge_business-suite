@@ -2,7 +2,6 @@
 import { getNavItemsForRole } from "@/lib/navigation"
 import { createClient } from "@/lib/supabase/client"
 import { useEffect, useState, useCallback } from "react"
-import { Loader2 } from "lucide-react"
 import { AdminEditTaskModal } from "./modals/admin-edit-task-modal"
 import { AdminCreateTaskModal } from "./modals/admin-create-task-modal"
 import { AdminReviewTaskModal } from "./modals/admin-review-task-modal"

@@ -1,5 +1,6 @@
 import { APP_NAME } from "@/lib/config"
 import { createClient } from "@/lib/supabase/server"
+import Link from "next/link"
 import { redirect } from "next/navigation"
 import { ProjectDetailView } from "@/components/projects/project-detail-view"
 import { hasPermission } from "@/lib/permissions"
@@ -40,9 +41,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 <div className="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between">
                     <h1 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">{APP_NAME}</h1>
                     <div className="flex items-center gap-3 text-sm">
-                        <a href="/dashboard" className="font-medium text-slate-600 dark:text-slate-400 hover:text-emerald-700">Dashboard</a>
+                        <Link href="/dashboard" className="font-medium text-slate-600 dark:text-slate-400 hover:text-emerald-700">Dashboard</Link>
                         <span className="text-slate-300 dark:text-slate-700">/</span>
-                        <a href="/projects" className="font-medium text-slate-600 dark:text-slate-400 hover:text-emerald-700">Projects</a>
+                        <Link href="/projects" className="font-medium text-slate-600 dark:text-slate-400 hover:text-emerald-700">Projects</Link>
                     </div>
                 </div>
             </header>

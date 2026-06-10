@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { MessageSquare } from "lucide-react"
 import { MessageBubble } from "./message-bubble"
-import type { ChatMessage, ChatProfileLite } from "./types"
+import type { ChatMessage } from "./types"
 
 interface MessageThreadProps {
     messages: ChatMessage[]
@@ -74,8 +74,6 @@ export function MessageThread({
         )
     }
 
-    let lastDay = ""
-
     return (
         <div
             ref={containerRef}
@@ -84,11 +82,10 @@ export function MessageThread({
         >
             {messages.map((msg, idx) => {
                 const day = new Date(msg.created_at).toDateString()
-                const showDay = day !== lastDay
-                lastDay = day
+                const prev = messages[idx - 1]
+                const showDay = !prev || new Date(prev.created_at).toDateString() !== day
 
                 const isOwn = msg.sender_id === currentUserId
-                const prev = messages[idx - 1]
                 const showSender = !prev
                     || prev.sender_id !== msg.sender_id
                     || (new Date(msg.created_at).getTime() - new Date(prev.created_at).getTime()) > 5 * 60 * 1000

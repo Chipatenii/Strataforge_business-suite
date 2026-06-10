@@ -68,6 +68,18 @@ export async function getOutstandingBalance(invoiceId: string) {
  * Exported so that /api/payments can import and reuse the same logic.
  */
 export function computeInvoiceTotal(invoice: Invoice): number {
-    const itemsTotal = invoice.items?.reduce((sum, item) => sum + (item.total || 0), 0) ?? 0
-    return itemsTotal > 0 ? itemsTotal : (invoice.amount ?? 0)
+    return resolveInvoiceTotal(invoice.amount, invoice.items)
+}
+
+/**
+ * Raw variant for callers that fetched `amount` + line items directly
+ * (e.g. /api/payments selects `invoice_items(total)`), so both the
+ * overpayment guard and status re-evaluation always use the same figure.
+ */
+export function resolveInvoiceTotal(
+    invoiceAmount: number | null | undefined,
+    items: { total: number }[] | null | undefined
+): number {
+    const itemsTotal = (items ?? []).reduce((sum, item) => sum + (item.total || 0), 0)
+    return itemsTotal > 0 ? itemsTotal : (invoiceAmount ?? 0)
 }

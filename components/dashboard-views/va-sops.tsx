@@ -22,7 +22,7 @@ function stripMarkdown(text: string): string {
         .replace(/\*\*(.*?)\*\*/g, "$1")
         .replace(/\*(.*?)\*/g, "$1")
         .replace(/`{1,3}([\s\S]*?)`{1,3}/g, "$1")
-        .replace(/\[([^\]]+)\]\([^\)]+\)/g, "$1")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
         .replace(/^[-*+]\s+/gm, "")
         .replace(/^\d+\.\s+/gm, "")
         .replace(/\n{2,}/g, " ")

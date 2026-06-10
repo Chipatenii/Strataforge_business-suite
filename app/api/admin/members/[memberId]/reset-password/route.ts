@@ -45,12 +45,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const { data: targetProfile } = await admin
       .from("profiles")
-      .select("id, email, full_name")
+      .select("id, email, full_name, role")
       .eq("id", memberId)
       .single()
 
     if (!targetProfile) {
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
+    }
+
+    // Only the owner may reset the owner's password — otherwise an admin
+    // could set a new password and sign in as the owner.
+    if (targetProfile.role === "owner" && callerProfile?.role !== "owner") {
+      return NextResponse.json(
+        { error: "Forbidden: only the owner can reset the owner's password" },
+        { status: 403 }
+      )
     }
 
     if (parsed.data.mode === "set") {

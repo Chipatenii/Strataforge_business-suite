@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { generateDocumentNumber } from "@/lib/utils/document-numbers"
 import { postPayment, reverseEntry } from "@/lib/ledger/post"
+import { resolveInvoiceTotal } from "@/lib/data/invoices"
 
 export const dynamic = 'force-dynamic'
 
@@ -15,27 +16,15 @@ const createPaymentSchema = z.object({
     currency: z.string().default('ZMW'),
     method: z.enum(['cash', 'bank_transfer', 'mobile_money', 'card', 'other']),
     reference: z.string().optional(),
-    receipt_number: z.string().optional()
+    receipt_number: z.string().optional(),
+    // Date the money was actually received (the receipt modal lets the user
+    // pick this) — without it Zod strips the field and the DB default wins.
+    paid_at: z.string().optional()
 })
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Derive the canonical invoice total.
- *
- * Prefers the sum of `invoice_items.total` values (written on every new item
- * insert) over the header `amount` column so that both the overpayment guard
- * and `reevaluateInvoiceStatus` always use the same figure.
- */
-function resolveInvoiceTotal(
-    invoiceAmount: number,
-    items: { total: number }[] | null | undefined
-): number {
-    const itemsTotal = (items ?? []).reduce((s, i) => s + (i.total || 0), 0)
-    return itemsTotal > 0 ? itemsTotal : (invoiceAmount ?? 0)
-}
 
 async function reevaluateInvoiceStatus(admin: any, invoiceId: string) {
     // Fetch both header amount AND line items so we use the same logic as
@@ -196,19 +185,21 @@ export async function PATCH(request: NextRequest) {
             return NextResponse.json({ error: "Validation failed" }, { status: 400 })
         }
 
-        // Overpayment guard: if the amount is being changed we must re-check the balance.
-        if (validation.data.amount !== undefined) {
-            const { data: currentPayment } = await admin
-                .from("payments")
-                .select("invoice_id, amount")
-                .eq("id", id)
-                .single()
+        const { data: currentPayment } = await admin
+            .from("payments")
+            .select("invoice_id, amount, method, paid_at, journal_entry_id")
+            .eq("id", id)
+            .single()
 
-            if (!currentPayment) {
-                return NextResponse.json({ error: "Payment not found" }, { status: 404 })
-            }
+        if (!currentPayment) {
+            return NextResponse.json({ error: "Payment not found" }, { status: 404 })
+        }
 
+        // Overpayment guard: re-check the balance whenever the amount or the
+        // target invoice is changing (moving a payment can also overpay).
+        if (validation.data.amount !== undefined || validation.data.invoice_id !== undefined) {
             const invoiceId = validation.data.invoice_id ?? currentPayment.invoice_id
+            const effectiveAmount = validation.data.amount ?? currentPayment.amount
             const { data: invoice } = await admin
                 .from("invoices")
                 .select("amount, invoice_items(total)")
@@ -226,7 +217,7 @@ export async function PATCH(request: NextRequest) {
                 const invoiceTotal = resolveInvoiceTotal(invoice.amount, invoice.invoice_items)
                 const balanceDue = invoiceTotal - otherPaid
 
-                if (validation.data.amount > balanceDue) {
+                if (effectiveAmount > balanceDue) {
                     return NextResponse.json(
                         { error: "Unprocessable Entity", details: "Updated amount would exceed balance due" },
                         { status: 422 }
@@ -244,8 +235,39 @@ export async function PATCH(request: NextRequest) {
 
         if (error) throw error
 
+        // Keep the general ledger in sync: if any field that feeds the journal
+        // entry changed, reverse the old entry and repost from the updated row.
+        const ledgerFieldsChanged =
+            payment.amount !== currentPayment.amount ||
+            payment.method !== currentPayment.method ||
+            payment.paid_at !== currentPayment.paid_at ||
+            payment.invoice_id !== currentPayment.invoice_id
+
+        if (currentPayment.journal_entry_id && ledgerFieldsChanged) {
+            try {
+                await reverseEntry(admin, currentPayment.journal_entry_id, "Payment edited", user.id)
+                const { data: invoice } = await admin
+                    .from("invoices")
+                    .select("invoice_number, client_id, project_id")
+                    .eq("id", payment.invoice_id)
+                    .single()
+                await postPayment(admin, { ...payment, journal_entry_id: null }, {
+                    invoice_number: invoice?.invoice_number,
+                    client_id: invoice?.client_id,
+                    project_id: invoice?.project_id,
+                })
+            } catch (ledgerErr) {
+                console.error("Ledger re-posting failed for payment:", payment.id, ledgerErr)
+            }
+        }
+
         if (payment.invoice_id) {
             await reevaluateInvoiceStatus(admin, payment.invoice_id)
+        }
+        // If the payment moved to a different invoice, the old invoice's
+        // status must be re-evaluated too (it may no longer be 'paid').
+        if (currentPayment.invoice_id && currentPayment.invoice_id !== payment.invoice_id) {
+            await reevaluateInvoiceStatus(admin, currentPayment.invoice_id)
         }
 
         return NextResponse.json(payment)

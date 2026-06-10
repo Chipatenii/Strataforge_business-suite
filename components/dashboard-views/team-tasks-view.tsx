@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react"
 import useSWR from "swr"
 import { Plus, CheckCircle, Clock, Pause, Play } from "lucide-react"
-import { Task, UserProfile, TimeLog } from "@/lib/types"
+import { Task, UserProfile } from "@/lib/types"
 import { normalizeTaskStatus } from "@/lib/task-status"
 import { createClient } from "@/lib/supabase/client"
 import { CreateSelfTaskModal } from "@/components/modals/create-self-task-modal"

@@ -49,6 +49,13 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
+    // Only the owner may modify the owner's account — otherwise an admin
+    // could demote the owner and take over the workspace.
+    const { data: target } = await admin.from("profiles").select("role").eq("id", memberId).single()
+    if (target?.role === "owner" && profile?.role !== "owner") {
+      return NextResponse.json({ error: "Forbidden: only the owner can modify the owner account" }, { status: 403 })
+    }
+
     const body = await request.json()
 
     // Validate request body
@@ -96,6 +103,12 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     const admin = await createAdminClient()
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
     if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "users:write")) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+
+    // The owner account can never be deleted through this endpoint.
+    const { data: target } = await admin.from("profiles").select("role").eq("id", memberId).single()
+    if (target?.role === "owner") {
+      return NextResponse.json({ error: "Forbidden: the owner account cannot be deleted" }, { status: 403 })
+    }
 
     // Delete auth user first. If this fails, no partial state is left.
     const { error: authError } = await admin.auth.admin.deleteUser(memberId)

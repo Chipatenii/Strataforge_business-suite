@@ -127,17 +127,28 @@ export async function PATCH(request: NextRequest) {
             .eq("id", id)
             .single()
 
+        if (!priorExpense) {
+            return NextResponse.json({ error: "Expense not found" }, { status: 404 })
+        }
+
         const updatePayload = { ...validation.data } as Record<string, any>
 
-        // When an admin/bookkeeper marks an expense Paid, stamp paid_at if not supplied
+        // Any status transition (Approved/Rejected/Paid) and any paid_at change is
+        // an approval action — gate it on expenses:approve regardless of which
+        // fields were supplied, so submitters can't self-approve or self-mark Paid.
+        const isApprover = hasPermission(profile?.role as UserProfile["role"] | undefined, "expenses:approve")
+        const statusChanging = validation.data.status !== undefined && validation.data.status !== priorExpense.status
+        const paidAtChanging = validation.data.paid_at !== undefined && validation.data.paid_at !== priorExpense.paid_at
+        if ((statusChanging || paidAtChanging) && !isApprover) {
+            return NextResponse.json({ error: "Only admin/bookkeeper can change expense status" }, { status: 403 })
+        }
+
+        // When marking an expense Paid, stamp paid_at if not supplied
         if (
             validation.data.status === "Paid" &&
-            priorExpense?.status !== "Paid" &&
+            priorExpense.status !== "Paid" &&
             !updatePayload.paid_at
         ) {
-            if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "expenses:approve")) {
-                return NextResponse.json({ error: "Only admin/bookkeeper can mark expenses Paid" }, { status: 403 })
-            }
             updatePayload.paid_at = new Date().toISOString()
         }
 

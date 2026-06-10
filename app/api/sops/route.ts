@@ -51,6 +51,7 @@ export async function GET(request: NextRequest) {
         if (error) throw error
         return NextResponse.json(sops)
     } catch (error) {
+        console.error("Error fetching SOPs:", error)
         return NextResponse.json({ error: "Failed to fetch SOPs" }, { status: 500 })
     }
 }
