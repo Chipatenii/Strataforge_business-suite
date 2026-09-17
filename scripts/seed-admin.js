@@ -20,11 +20,25 @@ async function seedAdmin() {
   try {
     console.log("Checking if admin user already exists...")
 
-    // Check if admin user already exists
-    const { data: existingAdmin } = await supabase.from("profiles").select("id").eq("role", "admin").limit(1)
+    // Check for an existing administrator. `owner` counts: the sign-up flow
+    // (app/auth/sign-up/page.tsx) creates role 'owner', not 'admin', so a
+    // check for 'admin' alone reports an empty workspace on every real
+    // deployment and seeds a redundant second superuser.
+    const { data: existingAdmin, error: existingAdminError } = await supabase
+      .from("profiles")
+      .select("id")
+      .in("role", ["owner", "admin"])
+      .limit(1)
+
+    // Fail closed. Treating a query error as "no admin exists" would create
+    // an administrator precisely when the database is not answering.
+    if (existingAdminError) {
+      console.error("Could not verify existing administrators, refusing to seed:", existingAdminError)
+      process.exit(1)
+    }
 
     if (existingAdmin && existingAdmin.length > 0) {
-      console.log("Admin user already exists. Skipping seed.")
+      console.log("An owner or admin already exists. Skipping seed.")
       process.exit(0)
     }
 

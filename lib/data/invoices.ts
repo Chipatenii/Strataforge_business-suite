@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server"
 import { Invoice } from "@/lib/types"
+import { resolveInvoiceTotal, roundMoney } from "@/lib/money"
 
 export async function getInvoices(filters?: { status?: string, projectId?: string }) {
     const supabase = await createClient()
@@ -45,41 +46,26 @@ export async function getInvoiceById(id: string) {
 
 /**
  * Compute the outstanding balance for an invoice.
- *
- * The canonical total is the sum of `invoice_items.total` columns.  If an
- * invoice was created before line items existed (legacy) we fall back to the
- * `invoices.amount` header column.  This mirrors the logic used by
- * `reevaluateInvoiceStatus` in /api/payments so both always agree.
  */
 export async function getOutstandingBalance(invoiceId: string) {
     const invoice = await getInvoiceById(invoiceId)
     if (!invoice) return 0
 
     const total = computeInvoiceTotal(invoice)
-    const paid = invoice.payments?.reduce((sum, p) => sum + p.amount, 0) ?? 0
+    const paid = roundMoney(invoice.payments?.reduce((sum, p) => sum + (p.amount ?? 0), 0) ?? 0)
 
-    return total - paid
+    return roundMoney(total - paid)
 }
 
 /**
- * Shared helper: derive the canonical invoice total from line items when
- * available, otherwise fall back to the header `amount` field.
- *
- * Exported so that /api/payments can import and reuse the same logic.
+ * Convenience wrapper for a fully-hydrated Invoice row.
  */
 export function computeInvoiceTotal(invoice: Invoice): number {
-    return resolveInvoiceTotal(invoice.amount, invoice.items)
+    return resolveInvoiceTotal(invoice, invoice.items)
 }
 
-/**
- * Raw variant for callers that fetched `amount` + line items directly
- * (e.g. /api/payments selects `invoice_items(total)`), so both the
- * overpayment guard and status re-evaluation always use the same figure.
- */
-export function resolveInvoiceTotal(
-    invoiceAmount: number | null | undefined,
-    items: { total: number }[] | null | undefined
-): number {
-    const itemsTotal = (items ?? []).reduce((sum, item) => sum + (item.total || 0), 0)
-    return itemsTotal > 0 ? itemsTotal : (invoiceAmount ?? 0)
-}
+// The money arithmetic lives in lib/money.ts (a leaf module with no imports,
+// so it is unit-testable without pulling in next/headers). Re-exported here
+// so the existing call sites keep working.
+export { roundMoney, resolveInvoiceTotal }
+export type { InvoiceTotalItem, InvoiceTotalSource } from "@/lib/money"

@@ -79,7 +79,10 @@ export async function POST(request: NextRequest) {
             throw invError
         }
 
-        // 4. Create Invoice Item (with computed total)
+        // 4. Create Invoice Item
+        // `total` is omitted: invoice_items.total is GENERATED ALWAYS AS
+        // (quantity * unit_price) STORED. The sync_invoice_amount trigger
+        // (scripts/053) then recomputes invoices.amount from this row.
         const { error: itemError } = await admin
             .from("invoice_items")
             .insert({
@@ -87,7 +90,6 @@ export async function POST(request: NextRequest) {
                 description: `Deliverable: ${deliverable.name}`,
                 quantity: 1,
                 unit_price: deliverable.total_price,
-                total: deliverable.total_price,
             })
 
         if (itemError) {

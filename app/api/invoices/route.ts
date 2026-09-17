@@ -5,6 +5,7 @@ import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 import { generateDocumentNumber } from "@/lib/utils/document-numbers"
+import { resolveInvoiceTotal } from "@/lib/money"
 
 const createInvoiceSchema = z.object({
     client_id: z.string().uuid(),
@@ -124,17 +125,12 @@ export async function POST(request: NextRequest) {
         }
 
         // 1. Create Invoice
-        // Calculate total amount correctly on server side to ensure data integrity
+        // Calculate total amount correctly on server side to ensure data integrity.
+        // Must stay identical to resolveInvoiceTotal() and to the
+        // sync_invoice_amount trigger (scripts/053), which recomputes this
+        // value the moment the line items below are inserted.
         if (items && items.length > 0) {
-            const itemSubtotal = items.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0)
-            const itemTaxTotal = items.reduce((sum, item) => sum + (item.tax_amount || 0), 0)
-
-            // Use provided discount/adjustment or defaults
-            const discount = invoiceData.discount_amount || 0
-            const adjust = invoiceData.adjustment || 0
-
-            // Final Amount = Subtotal - Discount + Tax + Adjustment
-            invoiceData.amount = itemSubtotal - discount + itemTaxTotal + adjust
+            invoiceData.amount = resolveInvoiceTotal(invoiceData, items)
 
             if (invoiceData.amount < 0) {
                 return NextResponse.json({ error: "Validation failed", details: "Calculated final amount cannot be negative" }, { status: 400 })
@@ -154,13 +150,14 @@ export async function POST(request: NextRequest) {
 
         // 2. Create Line Items
         if (items && items.length > 0 && invoice) {
+            // `total` is omitted on purpose: invoice_items.total is
+            // GENERATED ALWAYS AS (quantity * unit_price) STORED, so Postgres
+            // computes it. Sending an explicit value is rejected with 428C9.
             const itemsWithId = items.map(item => ({
                 invoice_id: invoice.id,
                 description: item.description,
                 quantity: item.quantity,
                 unit_price: item.unit_price,
-                // total is the authoritative per-line amount stored in the DB
-                total: item.quantity * item.unit_price,
                 tax_rate: item.tax_rate,
                 tax_amount: item.tax_amount,
             }))
@@ -214,13 +211,26 @@ export async function PATCH(request: NextRequest) {
         const { items, ...invoiceData } = validation.data
         const admin = await createAdminClient()
 
-        // 1. Recalculate if items provided
+        // 1. Recalculate if items provided.
+        // The schema is `.partial()`, so a caller may send items without
+        // resending discount_amount / adjustment. The sync_invoice_amount
+        // trigger always reads those from the stored row, so fall back to the
+        // stored values here too -- otherwise the API would return a total
+        // computed with a zero discount while the database stored a different
+        // one.
         if (items && items.length > 0) {
-            const itemSubtotal = items.reduce((sum, item) => sum + (item.quantity * item.unit_price), 0)
-            const itemTaxTotal = items.reduce((sum, item) => sum + (item.tax_amount || 0), 0)
-            const discount = invoiceData.discount_amount || 0
-            const adjust = invoiceData.adjustment || 0
-            invoiceData.amount = itemSubtotal - discount + itemTaxTotal + adjust
+            const { data: storedInvoice } = await admin
+                .from("invoices")
+                .select("discount_amount, adjustment")
+                .eq("id", id)
+                .single()
+
+            const header = {
+                discount_amount: invoiceData.discount_amount ?? storedInvoice?.discount_amount ?? 0,
+                adjustment: invoiceData.adjustment ?? storedInvoice?.adjustment ?? 0,
+            }
+
+            invoiceData.amount = resolveInvoiceTotal(header, items)
 
             if (invoiceData.amount < 0) {
                 return NextResponse.json({ error: "Validation failed", details: "Calculated final amount cannot be negative" }, { status: 400 })
@@ -247,13 +257,12 @@ export async function PATCH(request: NextRequest) {
             if (deleteError) throw deleteError
 
             if (items.length > 0) {
+                // `total` omitted: generated column, see POST above.
                 const itemsWithId = items.map(item => ({
                     invoice_id: id,
                     description: item.description,
                     quantity: item.quantity,
                     unit_price: item.unit_price,
-                    // total is the authoritative per-line amount stored in the DB
-                    total: item.quantity * item.unit_price,
                     tax_rate: item.tax_rate || 0,
                     tax_amount: item.tax_amount || 0,
                 }))

@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
 import { generateDocumentNumber } from "@/lib/utils/document-numbers"
 import { postPayment, reverseEntry } from "@/lib/ledger/post"
-import { resolveInvoiceTotal } from "@/lib/data/invoices"
+import { resolveInvoiceTotal, roundMoney } from "@/lib/money"
 
 export const dynamic = 'force-dynamic'
 
@@ -26,26 +26,56 @@ const createPaymentSchema = z.object({
 // Helpers
 // ---------------------------------------------------------------------------
 
+// Columns every caller needs to compute the canonical invoice total.
+// `invoice_items.total` is generated (quantity * unit_price) and carries no
+// tax, so tax_amount / discount_amount / adjustment must be selected too.
+const INVOICE_TOTAL_SELECT = "amount, discount_amount, adjustment, invoice_items(total, tax_amount)"
+
+/**
+ * Re-derive an invoice's status from its payments.
+ *
+ * This deliberately mirrors the `sync_invoice_status` trigger installed by
+ * scripts/053_fix_invoice_total_excludes_tax.sql, which fires on the same
+ * writes. Both run, and both must produce the same value.
+ *
+ * Two prior bugs are fixed here:
+ *   - It compared payments against the pre-tax subtotal, so a taxed invoice
+ *     was marked 'paid' while the tax was still outstanding.
+ *   - It wrote 'draft' whenever the paid total reached zero, so deleting the
+ *     only payment on a sent invoice silently reverted it to a draft.
+ */
 async function reevaluateInvoiceStatus(admin: any, invoiceId: string) {
-    // Fetch both header amount AND line items so we use the same logic as
-    // getOutstandingBalance in lib/data/invoices.ts.
     const { data: invoice } = await admin
         .from("invoices")
-        .select("amount, invoice_items(total)")
+        .select(`${INVOICE_TOTAL_SELECT}, status, due_date`)
         .eq("id", invoiceId)
         .single()
+
+    if (!invoice) return
+
+    // Never auto-promote a draft; it has not been issued yet.
+    if (invoice.status === 'draft') return
 
     const { data: payments } = await admin
         .from("payments")
         .select("amount")
         .eq("invoice_id", invoiceId)
 
-    if (invoice && payments) {
-        const totalDue = resolveInvoiceTotal(invoice.amount, invoice.invoice_items)
-        const totalPaid = payments.reduce((sum: number, p: any) => sum + p.amount, 0)
-        const newStatus = totalPaid >= totalDue ? 'paid' : totalPaid > 0 ? 'sent' : 'draft'
-        await admin.from("invoices").update({ status: newStatus }).eq("id", invoiceId)
+    if (!payments) return
+
+    const totalDue = resolveInvoiceTotal(invoice, invoice.invoice_items)
+    const totalPaid = roundMoney(payments.reduce((sum: number, p: any) => sum + (p.amount ?? 0), 0))
+
+    let newStatus: string
+    if (totalDue > 0 && totalPaid >= totalDue) {
+        newStatus = 'paid'
+    } else if (invoice.due_date && new Date(invoice.due_date) < new Date()) {
+        newStatus = 'overdue'
+    } else {
+        newStatus = 'sent'
     }
+
+    await admin.from("invoices").update({ status: newStatus }).eq("id", invoiceId)
 }
 
 // ---------------------------------------------------------------------------
@@ -105,21 +135,26 @@ export async function POST(request: NextRequest) {
 
         const { invoice_id, amount } = validation.data
 
-        // 0. Prevent Overpayments — use the canonical total (items > header fallback)
+        // 0. Prevent Overpayments — use the canonical tax-inclusive total.
         const { data: invoice } = await admin
             .from("invoices")
-            .select("amount, invoice_number, client_id, project_id, invoice_items(total)")
+            .select(`${INVOICE_TOTAL_SELECT}, invoice_number, client_id, project_id`)
             .eq("id", invoice_id)
             .single()
         if (!invoice) return NextResponse.json({ error: "Invoice not found" }, { status: 404 })
 
         const { data: existingPayments } = await admin.from("payments").select("amount").eq("invoice_id", invoice_id)
-        const totalPaid = (existingPayments || []).reduce((sum: number, p: any) => sum + p.amount, 0)
-        const invoiceTotal = resolveInvoiceTotal(invoice.amount, invoice.invoice_items)
-        const balanceDue = invoiceTotal - totalPaid
+        const totalPaid = roundMoney((existingPayments || []).reduce((sum: number, p: any) => sum + (p.amount ?? 0), 0))
+        const invoiceTotal = resolveInvoiceTotal(invoice, invoice.invoice_items)
+        const balanceDue = roundMoney(invoiceTotal - totalPaid)
 
-        if (amount > balanceDue) {
-            return NextResponse.json({ error: "Unprocessable Entity", details: "Payment amount exceeds balance due" }, { status: 422 })
+        // Compare at cent precision. Both sides are rounded, so a half-cent
+        // tolerance only absorbs float drift, never a real overpayment.
+        if (roundMoney(amount) > balanceDue + 0.005) {
+            return NextResponse.json({
+                error: "Unprocessable Entity",
+                details: `Payment amount exceeds balance due (balance: ${balanceDue.toFixed(2)})`,
+            }, { status: 422 })
         }
 
         // Auto-generate receipt number if not supplied
@@ -202,7 +237,7 @@ export async function PATCH(request: NextRequest) {
             const effectiveAmount = validation.data.amount ?? currentPayment.amount
             const { data: invoice } = await admin
                 .from("invoices")
-                .select("amount, invoice_items(total)")
+                .select(INVOICE_TOTAL_SELECT)
                 .eq("id", invoiceId)
                 .single()
 
@@ -213,13 +248,16 @@ export async function PATCH(request: NextRequest) {
                     .eq("invoice_id", invoiceId)
                     .neq("id", id) // exclude current payment from the sum
 
-                const otherPaid = (allPayments ?? []).reduce((s: number, p: any) => s + p.amount, 0)
-                const invoiceTotal = resolveInvoiceTotal(invoice.amount, invoice.invoice_items)
-                const balanceDue = invoiceTotal - otherPaid
+                const otherPaid = roundMoney((allPayments ?? []).reduce((s: number, p: any) => s + (p.amount ?? 0), 0))
+                const invoiceTotal = resolveInvoiceTotal(invoice, invoice.invoice_items)
+                const balanceDue = roundMoney(invoiceTotal - otherPaid)
 
-                if (effectiveAmount > balanceDue) {
+                if (roundMoney(effectiveAmount) > balanceDue + 0.005) {
                     return NextResponse.json(
-                        { error: "Unprocessable Entity", details: "Updated amount would exceed balance due" },
+                        {
+                            error: "Unprocessable Entity",
+                            details: `Updated amount would exceed balance due (balance: ${balanceDue.toFixed(2)})`,
+                        },
                         { status: 422 }
                     )
                 }
