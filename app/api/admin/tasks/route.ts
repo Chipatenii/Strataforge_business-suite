@@ -2,7 +2,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { type NextRequest, NextResponse } from "next/server"
 import { APP_CONFIG } from "@/lib/config"
-import { createTaskSchema } from "@/lib/schemas"
+import { createTaskSchema, TASK_STATUSES } from "@/lib/schemas"
+import { z } from "zod"
 import { getEmailForUser, sendTaskAssignedEmail } from "@/lib/email"
 import { hasPermission, isAdminRole } from "@/lib/permissions"
 import { sendPushToUsers } from "@/lib/push"
@@ -365,6 +366,36 @@ export async function PATCH(request: NextRequest) {
 
     const body = await request.json()
 
+    // The PATCH body was never validated. `status` in particular was a
+    // free-form string on a route whose allowlist for team members includes
+    // it, so a team member could PATCH {status:'verified'} and self-verify
+    // their own work, skipping the admin verification step entirely, and any
+    // caller could write an arbitrary string into the column.
+    if (body && typeof body === "object" && body.status !== undefined) {
+      const statusCheck = z.enum(TASK_STATUSES).safeParse(body.status)
+      if (!statusCheck.success) {
+        return NextResponse.json(
+          { error: `Invalid status. Expected one of: ${TASK_STATUSES.join(", ")}` },
+          { status: 400 }
+        )
+      }
+    }
+
+    // Only a caller with tasks:approve may move a task into an approval
+    // state. `status` stays in the team-member allowlist so they can still
+    // progress and complete their own work; they just cannot sign it off.
+    const APPROVAL_STATUSES = new Set(["verified", "pending_approval"])
+    if (
+      body?.status !== undefined &&
+      APPROVAL_STATUSES.has(body.status) &&
+      !hasPermission(userRole as UserProfile["role"] | undefined, "tasks:approve")
+    ) {
+      return NextResponse.json(
+        { error: "Forbidden: only an approver can set that status" },
+        { status: 403 }
+      )
+    }
+
     const approvalFields = new Set(["approval_status", "approved_by", "approved_at"])
     if (!hasPermission(userRole as UserProfile["role"] | undefined, "tasks:approve")) {
       const attemptedFields = Object.keys(body)
@@ -481,8 +512,27 @@ export async function PATCH(request: NextRequest) {
         }
       }
     } else if (ASSIGNABLE_ROLES.includes(userRole)) {
-      // Team members can only complete their own tasks
-      if (existingTask.assigned_to !== user.id) {
+      // Team members can only complete tasks that are theirs.
+      //
+      // This previously tested `existingTask.assigned_to` alone, which broke
+      // multi-assignment: a user listed in `task_assignees` but not holding
+      // the legacy primary column could SEE the task (GET reads the junction
+      // table) but got 403 on every update, so a secondary assignee could
+      // never mark their own work complete.
+      const isPrimaryAssignee = existingTask.assigned_to === user.id
+      let isAssignee = isPrimaryAssignee
+
+      if (!isAssignee) {
+        const { data: link } = await admin
+          .from("task_assignees")
+          .select("user_id")
+          .eq("task_id", id)
+          .eq("user_id", user.id)
+          .maybeSingle()
+        isAssignee = !!link
+      }
+
+      if (!isAssignee) {
         return NextResponse.json(
           { error: "You can only update your own tasks" },
           { status: 403 }
@@ -761,19 +811,78 @@ export async function DELETE(request: NextRequest) {
     const allCompleted = searchParams.get("all_completed")
 
     if (allCompleted === "true") {
-      // time_logs.task_id has no FK constraint, so cascade by hand to avoid
-      // leaving orphan logs that still count toward workforce totals.
+      // This deletes every completed task in the workspace AND every time log
+      // attached to them, including rows already approved, marked billable and
+      // paid out through payroll. It silently rewrites historical workforce
+      // and payroll reports, and it is irreversible.
+      //
+      // Three guards, because a single query parameter is not consent:
+      //   1. Owner only, not every tasks:delete holder.
+      //   2. An explicit confirm token, so it cannot be triggered by a stray
+      //      link, a prefetch, or a mistyped URL.
+      //   3. Approved or billable time logs block the purge outright. Payroll
+      //      history is not the tasks screen's to discard.
+      if (profile?.role !== "owner") {
+        return NextResponse.json(
+          { error: "Forbidden: only the owner can bulk-delete completed tasks" },
+          { status: 403 }
+        )
+      }
+
+      if (searchParams.get("confirm") !== "DELETE_ALL_COMPLETED") {
+        return NextResponse.json(
+          {
+            error: "Confirmation required",
+            details: "This permanently deletes every completed task and its time logs. " +
+                     "Re-send with confirm=DELETE_ALL_COMPLETED if that is intended.",
+          },
+          { status: 400 }
+        )
+      }
+
       const { data: completedTasks } = await admin
         .from("tasks")
         .select("id")
         .eq("status", "completed")
       const completedIds = (completedTasks || []).map((t: any) => t.id)
-      if (completedIds.length > 0) {
-        await admin.from("time_logs").delete().in("task_id", completedIds)
+
+      if (completedIds.length === 0) {
+        return NextResponse.json({ success: true, deleted: 0, message: "No completed tasks to delete" })
       }
+
+      // Refuse if any of it has been through payroll.
+      const { count: protectedLogs } = await admin
+        .from("time_logs")
+        .select("id", { count: "exact", head: true })
+        .in("task_id", completedIds)
+        .or("is_approved.eq.true,billable.eq.true")
+
+      if ((protectedLogs ?? 0) > 0) {
+        return NextResponse.json(
+          {
+            error: "Refusing to delete",
+            details: `${protectedLogs} approved or billable time log(s) are attached to these tasks. ` +
+                     `Deleting them would rewrite payroll history. Archive the tasks instead.`,
+          },
+          { status: 409 }
+        )
+      }
+
+      // time_logs.task_id has no FK constraint, so cascade by hand to avoid
+      // leaving orphan logs that still count toward workforce totals.
+      await admin.from("time_logs").delete().in("task_id", completedIds)
+
       const { error } = await admin.from("tasks").delete().eq("status", "completed")
       if (error) throw error
-      return NextResponse.json({ success: true, message: "All completed tasks deleted" })
+
+      await admin.from("activity_logs").insert({
+        actor_user_id: user.id,
+        action: "tasks_bulk_deleted",
+        entity_type: "task",
+        metadata: { deleted_count: completedIds.length },
+      })
+
+      return NextResponse.json({ success: true, deleted: completedIds.length })
     }
 
     if (!id) {

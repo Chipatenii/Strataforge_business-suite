@@ -4,7 +4,7 @@ import { hasPermission, type Permission } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
-import { generateDocumentNumber } from "@/lib/utils/document-numbers"
+import { generateDocumentNumber, withDocumentNumber } from "@/lib/utils/document-numbers"
 import { resolveInvoiceTotal } from "@/lib/money"
 
 const createInvoiceSchema = z.object({
@@ -119,10 +119,11 @@ export async function POST(request: NextRequest) {
         const { items, ...invoiceData } = validation.data
         const admin = await createAdminClient()
 
-        // Auto-generate invoice number if not supplied
-        if (!invoiceData.invoice_number) {
-            invoiceData.invoice_number = await generateDocumentNumber(admin, 'invoices', 'INV')
-        }
+        // Auto-generate invoice number if not supplied.
+        // Allocation races (MAX()+1), so a partial unique index on
+        // invoices.invoice_number (migration 058) rejects a duplicate and the
+        // insert below is retried with the next number.
+        const needsGeneratedNumber = !invoiceData.invoice_number
 
         // 1. Create Invoice
         // Calculate total amount correctly on server side to ensure data integrity.
@@ -137,16 +138,24 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        const { data: invoice, error } = await admin
-            .from("invoices")
-            .insert({
-                ...invoiceData,
-                created_by_user_id: perm.user.id,
-            })
-            .select()
-            .single()
+        const insertInvoice = async (invoiceNumber?: string) => {
+            const { data, error } = await admin
+                .from("invoices")
+                .insert({
+                    ...invoiceData,
+                    ...(invoiceNumber ? { invoice_number: invoiceNumber } : {}),
+                    created_by_user_id: perm.user.id,
+                })
+                .select()
+                .single()
 
-        if (error) throw error
+            if (error) throw error
+            return data
+        }
+
+        const invoice = needsGeneratedNumber
+            ? await withDocumentNumber(admin, 'invoices', 'INV', insertInvoice)
+            : await insertInvoice()
 
         // 2. Create Line Items
         if (items && items.length > 0 && invoice) {
@@ -183,7 +192,7 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
     const perm = await checkPermission(request, "invoices:write")
-    if (perm.error) return NextResponse.json({ error: perm.error }, { status: perm.status })
+    if (perm.error || !perm.user) return NextResponse.json({ error: perm.error || "Unauthorized" }, { status: perm.status || 401 })
 
     try {
         const { searchParams } = new URL(request.url)
@@ -210,6 +219,34 @@ export async function PATCH(request: NextRequest) {
 
         const { items, ...invoiceData } = validation.data
         const admin = await createAdminClient()
+
+        // Marking an invoice paid is a money decision, not an edit. The
+        // `invoices:mark_paid` permission exists and is deliberately withheld
+        // from virtual_assistant (lib/permissions.ts, "Can send reminders,
+        // cannot mark paid"), but nothing enforced it: the whole route was
+        // gated on `invoices:write`, so a VA could PATCH {status:'paid'} and
+        // settle an invoice nobody had paid.
+        if (invoiceData.status !== undefined) {
+            const { data: current } = await admin
+                .from("invoices")
+                .select("status")
+                .eq("id", id)
+                .maybeSingle()
+
+            if (!current) return NextResponse.json({ error: "Invoice not found" }, { status: 404 })
+
+            if (invoiceData.status !== current.status && invoiceData.status === "paid") {
+                const { data: profile } = await admin
+                    .from("profiles").select("role").eq("id", perm.user.id).single()
+
+                if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "invoices:mark_paid")) {
+                    return NextResponse.json(
+                        { error: "Forbidden: marking an invoice paid requires the invoices:mark_paid permission" },
+                        { status: 403 }
+                    )
+                }
+            }
+        }
 
         // 1. Recalculate if items provided.
         // The schema is `.partial()`, so a caller may send items without

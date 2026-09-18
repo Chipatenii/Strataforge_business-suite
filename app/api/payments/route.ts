@@ -4,7 +4,7 @@ import { hasPermission } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
 import { NextResponse, type NextRequest } from "next/server"
 import { z } from "zod"
-import { generateDocumentNumber } from "@/lib/utils/document-numbers"
+import { withDocumentNumber } from "@/lib/utils/document-numbers"
 import { postPayment, reverseEntry } from "@/lib/ledger/post"
 import { resolveInvoiceTotal, roundMoney } from "@/lib/money"
 
@@ -30,6 +30,21 @@ const createPaymentSchema = z.object({
 // `invoice_items.total` is generated (quantity * unit_price) and carries no
 // tax, so tax_amount / discount_amount / adjustment must be selected too.
 const INVOICE_TOTAL_SELECT = "amount, discount_amount, adjustment, invoice_items(total, tax_amount)"
+
+/**
+ * Insert a payment row, letting the error propagate so `withDocumentNumber`
+ * can recognise a receipt-number collision and retry.
+ */
+async function insertPayment(admin: any, paymentData: Record<string, any>, userId: string) {
+    const { data, error } = await admin
+        .from("payments")
+        .insert({ ...paymentData, received_by_user_id: userId })
+        .select()
+        .single()
+
+    if (error) throw error
+    return data
+}
 
 /**
  * Re-derive an invoice's status from its payments.
@@ -157,19 +172,18 @@ export async function POST(request: NextRequest) {
             }, { status: 422 })
         }
 
-        // Auto-generate receipt number if not supplied
+        // 1. Record Payment.
+        // The receipt number is allocated by MAX()+1, which races. A partial
+        // unique index on payments.receipt_number (migration 058) makes the
+        // loser's INSERT fail with 23505, and withDocumentNumber retries with
+        // the next number instead of writing a duplicate.
         const paymentData = { ...validation.data }
-        if (!paymentData.receipt_number) {
-            paymentData.receipt_number = await generateDocumentNumber(admin, 'payments', 'RCT')
-        }
 
-        // 1. Record Payment
-        const { data: payment, error } = await admin.from("payments").insert({
-            ...paymentData,
-            received_by_user_id: user.id
-        }).select().single()
-
-        if (error) throw error
+        const payment = paymentData.receipt_number
+            ? await insertPayment(admin, paymentData, user.id)
+            : await withDocumentNumber(admin, 'payments', 'RCT', (receiptNumber) =>
+                insertPayment(admin, { ...paymentData, receipt_number: receiptNumber }, user.id)
+              )
 
         // 2. Post to General Ledger (cash-basis: Dr Cash/Bank, Cr Revenue)
         try {

@@ -163,7 +163,7 @@ export async function PATCH(request: NextRequest) {
         // Verify quote exists before attempting an update to avoid silent no-op
         const { data: existingQuote, error: existsError } = await admin
             .from("quotes")
-            .select("id")
+            .select("id, status")
             .eq("id", id)
             .single()
 
@@ -179,6 +179,20 @@ export async function PATCH(request: NextRequest) {
         }
 
         const { items, ...quotePayload } = validation.data
+
+        // Accepting a quote commits the client to a price and is the trigger
+        // for billing, so it is gated separately from ordinary editing. The
+        // `quotes:accept` permission existed and was never checked: the route
+        // was gated on `quotes:write`, which book_keeper and virtual_assistant
+        // both hold, so either could accept a quote on the client's behalf.
+        if (quotePayload.status === "accepted" && existingQuote.status !== "accepted") {
+            if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "quotes:accept")) {
+                return NextResponse.json(
+                    { error: "Forbidden: accepting a quote requires the quotes:accept permission" },
+                    { status: 403 }
+                )
+            }
+        }
 
         // Server-side: recompute total if items are being replaced
         if (items && items.length > 0) {

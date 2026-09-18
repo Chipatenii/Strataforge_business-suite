@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
-import { generateDocumentNumber } from "@/lib/utils/document-numbers"
+import { withDocumentNumber } from "@/lib/utils/document-numbers"
 
 export async function POST(request: NextRequest) {
     try {
@@ -54,30 +54,30 @@ export async function POST(request: NextRequest) {
             return NextResponse.json({ error: "Project has no associated client" }, { status: 400 })
         }
 
-        // 2. Generate a sequential invoice number (same format as all other invoices)
-        const invoiceNumber = await generateDocumentNumber(admin, 'invoices', 'INV')
+        // 2/3. Create the invoice with a sequential number, retrying if
+        // another writer claims the same one. Allocation is MAX()+1, which
+        // races; the partial unique index added in migration 058 is what
+        // actually prevents a duplicate.
+        const invoice = await withDocumentNumber(admin, 'invoices', 'INV', async (invoiceNumber) => {
+            const { data, error: invError } = await admin
+                .from("invoices")
+                .insert({
+                    client_id: project.client_id,
+                    project_id: deliverable.project_id,
+                    amount: deliverable.total_price,
+                    currency: "ZMW",
+                    status: "draft",
+                    invoice_number: invoiceNumber,
+                    created_by_user_id: user.id,
+                    due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days from now
+                    customer_notes: `Billing for deliverable: ${deliverable.name}`,
+                })
+                .select()
+                .single()
 
-        // 3. Create Invoice
-        const { data: invoice, error: invError } = await admin
-            .from("invoices")
-            .insert({
-                client_id: project.client_id,
-                project_id: deliverable.project_id,
-                amount: deliverable.total_price,
-                currency: "ZMW",
-                status: "draft",
-                invoice_number: invoiceNumber,
-                created_by_user_id: user.id,
-                due_date: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days from now
-                customer_notes: `Billing for deliverable: ${deliverable.name}`,
-            })
-            .select()
-            .single()
-
-        if (invError) {
-            console.error("Error creating invoice:", invError)
-            throw invError
-        }
+            if (invError) throw invError
+            return data
+        })
 
         // 4. Create Invoice Item
         // `total` is omitted: invoice_items.total is GENERATED ALWAYS AS
