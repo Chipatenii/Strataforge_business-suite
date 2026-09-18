@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { isStaffRole } from "@/lib/permissions"
@@ -29,6 +30,6 @@ export async function GET() {
         return NextResponse.json(data || [])
     } catch (error: any) {
         console.error("GET /api/chat/members error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }

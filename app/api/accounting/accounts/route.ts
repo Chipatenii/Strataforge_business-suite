@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { createAccountSchema, updateAccountSchema } from "@/lib/schemas"
@@ -35,7 +36,7 @@ export async function GET() {
         .select("*")
         .order("code")
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError(error, "Internal server error", 500)
     return NextResponse.json(data)
 }
 
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { data, error } = await admin!.from("accounts").insert(validation.data).select().single()
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError(error, "Internal server error", 500)
     return NextResponse.json(data)
 }
 
@@ -75,7 +76,7 @@ export async function PATCH(request: NextRequest) {
         .select()
         .single()
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError(error, "Internal server error", 500)
     return NextResponse.json(data)
 }
 
@@ -102,6 +103,6 @@ export async function DELETE(request: NextRequest) {
     }
 
     const { error } = await admin!.from("accounts").delete().eq("id", id)
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError(error, "Internal server error", 500)
     return NextResponse.json({ success: true })
 }

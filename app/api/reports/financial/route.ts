@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
@@ -148,6 +149,6 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(result)
     } catch (error: any) {
         console.error("GET /api/reports/financial error:", error)
-        return NextResponse.json({ error: error.message || "Failed to generate financial reports" }, { status: 500 })
+        return serverError(error, "Failed to generate financial reports", 500)
     }
 }

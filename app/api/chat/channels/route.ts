@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { NextRequest, NextResponse } from "next/server"
@@ -63,7 +64,7 @@ export async function GET() {
         return NextResponse.json(enriched)
     } catch (error: any) {
         console.error("GET /api/chat/channels error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }
 
@@ -161,6 +162,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(channel, { status: 201 })
     } catch (error: any) {
         console.error("POST /api/chat/channels error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }

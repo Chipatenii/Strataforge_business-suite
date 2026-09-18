@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { NextRequest, NextResponse } from "next/server"
 import { sendPushToUser } from "@/lib/push"
@@ -103,6 +104,6 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ ok: true, sent, tasks: successfulIds.length })
     } catch (error: any) {
         console.error("GET /api/cron/task-due-reminders error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }

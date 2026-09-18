@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { NextRequest, NextResponse } from "next/server"
@@ -37,7 +38,7 @@ export async function GET(_request: NextRequest, ctx: { params: Promise<{ id: st
         return NextResponse.json(data || [])
     } catch (error: any) {
         console.error("GET members error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }
 
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest, ctx: { params: Promise<{ id: st
         return NextResponse.json({ ok: true })
     } catch (error: any) {
         console.error("POST members error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }
 
@@ -88,6 +89,6 @@ export async function DELETE(request: NextRequest, ctx: { params: Promise<{ id: 
         return NextResponse.json({ ok: true })
     } catch (error: any) {
         console.error("DELETE members error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }

@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -19,7 +20,7 @@ export async function GET() {
         return NextResponse.json(data || [])
     } catch (error: any) {
         console.error("GET /api/chat/notifications error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }
 
@@ -53,6 +54,6 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ error: "Invalid request" }, { status: 400 })
     } catch (error: any) {
         console.error("PATCH /api/chat/notifications error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }

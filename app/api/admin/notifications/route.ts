@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
 
         if (error) {
             console.error("Error fetching notifications:", error)
-            return NextResponse.json({ error: error.message }, { status: 500 })
+            return serverError(error, "Internal server error", 500)
         }
 
         return NextResponse.json(notifications || [])
@@ -78,7 +79,7 @@ export async function PATCH(request: Request) {
 
             if (error) {
                 console.error("Error marking all as read:", error)
-                return NextResponse.json({ error: error.message }, { status: 500 })
+                return serverError(error, "Internal server error", 500)
             }
 
             return NextResponse.json({ success: true })
@@ -90,7 +91,7 @@ export async function PATCH(request: Request) {
 
             if (error) {
                 console.error("Error marking notification as read:", error)
-                return NextResponse.json({ error: error.message }, { status: 500 })
+                return serverError(error, "Internal server error", 500)
             }
 
             return NextResponse.json({ success: true })
@@ -139,7 +140,7 @@ export async function DELETE(request: Request) {
 
         if (error) {
             console.error("Error deleting old notifications:", error)
-            return NextResponse.json({ error: error.message }, { status: 500 })
+            return serverError(error, "Internal server error", 500)
         }
 
         return NextResponse.json({ success: true })

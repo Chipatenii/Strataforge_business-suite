@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { NextRequest, NextResponse } from "next/server"
@@ -23,7 +24,7 @@ export async function GET() {
         })
     } catch (error: any) {
         console.error("GET /api/push/preferences error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }
 
@@ -47,6 +48,6 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({ ok: true, push_notifications_enabled: enabled })
     } catch (error: any) {
         console.error("PATCH /api/push/preferences error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }

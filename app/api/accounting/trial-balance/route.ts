@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     // If as_of provided, compute from raw lines filtered by date; otherwise use the view
     if (!asOf) {
         const { data, error } = await admin.from("trial_balance").select("*")
-        if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+        if (error) return serverError(error, "Internal server error", 500)
         return NextResponse.json(data)
     }
 
@@ -65,6 +66,6 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(result)
     }
 
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError(error, "Internal server error", 500)
     return NextResponse.json(data)
 }

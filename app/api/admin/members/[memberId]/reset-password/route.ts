@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
@@ -68,7 +69,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       })
       if (error) {
         console.error("[reset-password] updateUserById failed:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
       }
 
       await admin.from("activity_logs").insert({
@@ -104,7 +105,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     if (error) {
       console.error("[reset-password] generateLink failed:", error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return serverError(error, "Internal server error", 500)
     }
 
     // Supabase's returned `action_link` uses PKCE (`?code=...`), which requires

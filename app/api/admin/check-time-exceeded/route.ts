@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
@@ -28,7 +29,7 @@ export async function POST() {
 
         if (error) {
             console.error("Error checking time exceeded:", error)
-            return NextResponse.json({ error: error.message }, { status: 500 })
+            return serverError(error, "Internal server error", 500)
         }
 
         return NextResponse.json({ success: true, message: "Time check completed" })

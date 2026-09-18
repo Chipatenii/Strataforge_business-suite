@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
@@ -39,7 +40,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(data || [])
     } catch (error: any) {
         console.error("GET /api/hr/time-off error:", error)
-        return NextResponse.json({ error: error.message || "Failed to fetch time-off requests" }, { status: 500 })
+        return serverError(error, "Failed to fetch time-off requests", 500)
     }
 }
 
@@ -95,6 +96,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(data, { status: 201 })
     } catch (error: any) {
         console.error("POST /api/hr/time-off error:", error)
-        return NextResponse.json({ error: error.message || "Failed to create time-off request" }, { status: 500 })
+        return serverError(error, "Failed to create time-off request", 500)
     }
 }

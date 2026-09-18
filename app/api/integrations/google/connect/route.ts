@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { buildAuthUrl } from "@/lib/google/drive"
 import { hasPermission } from "@/lib/permissions"
@@ -26,6 +27,6 @@ export async function GET() {
         return NextResponse.redirect(buildAuthUrl(state))
     } catch (error: any) {
         console.error("Google connect error:", error)
-        return NextResponse.json({ error: error.message || "Failed to start OAuth" }, { status: 500 })
+        return serverError(error, "Failed to start OAuth", 500)
     }
 }

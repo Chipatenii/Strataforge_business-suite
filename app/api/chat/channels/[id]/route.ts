@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -32,7 +33,7 @@ export async function PATCH(request: NextRequest, ctx: { params: Promise<{ id: s
         return NextResponse.json(data)
     } catch (error: any) {
         console.error("PATCH /api/chat/channels/[id] error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }
 
@@ -49,6 +50,6 @@ export async function DELETE(_request: NextRequest, ctx: { params: Promise<{ id:
         return NextResponse.json({ ok: true })
     } catch (error: any) {
         console.error("DELETE /api/chat/channels/[id] error:", error)
-        return NextResponse.json({ error: error.message }, { status: 500 })
+        return serverError(error, "Internal server error", 500)
     }
 }

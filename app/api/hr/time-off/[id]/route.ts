@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission, isAdminRole } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
@@ -63,7 +64,7 @@ export async function PATCH(
         return NextResponse.json(data)
     } catch (error: any) {
         console.error("PATCH /api/hr/time-off/[id] error:", error)
-        return NextResponse.json({ error: error.message || "Failed to update request" }, { status: 500 })
+        return serverError(error, "Failed to update request", 500)
     }
 }
 
@@ -89,6 +90,6 @@ export async function DELETE(
         return NextResponse.json({ success: true })
     } catch (error: any) {
         console.error("DELETE /api/hr/time-off/[id] error:", error)
-        return NextResponse.json({ error: error.message || "Failed to delete request" }, { status: 500 })
+        return serverError(error, "Failed to delete request", 500)
     }
 }

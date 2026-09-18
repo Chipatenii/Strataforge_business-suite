@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { createJournalEntrySchema } from "@/lib/schemas"
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     if (status) query = query.eq("status", status)
 
     const { data, error } = await query
-    if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+    if (error) return serverError(error, "Internal server error", 500)
     return NextResponse.json(data)
 }
 
@@ -70,7 +71,7 @@ export async function POST(request: NextRequest) {
         })
         return NextResponse.json(entry)
     } catch (err: any) {
-        return NextResponse.json({ error: err.message ?? "Failed to post entry" }, { status: 500 })
+        return serverError(err, "Failed to post entry", 500)
     }
 }
 
@@ -88,6 +89,6 @@ export async function DELETE(request: NextRequest) {
         const reversingId = await reverseEntry(admin!, id, reason, user!.id)
         return NextResponse.json({ success: true, reversing_entry_id: reversingId })
     } catch (err: any) {
-        return NextResponse.json({ error: err.message ?? "Failed to reverse" }, { status: 500 })
+        return serverError(err, "Failed to reverse", 500)
     }
 }

@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
@@ -34,7 +35,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json({ tasks: tasks || [], progress: progress || [] })
     } catch (error: any) {
         console.error("GET /api/hr/onboarding error:", error)
-        return NextResponse.json({ error: error.message || "Failed to fetch onboarding data" }, { status: 500 })
+        return serverError(error, "Failed to fetch onboarding data", 500)
     }
 }
 
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(data, { status: 201 })
     } catch (error: any) {
         console.error("POST /api/hr/onboarding error:", error)
-        return NextResponse.json({ error: error.message || "Failed to process onboarding request" }, { status: 500 })
+        return serverError(error, "Failed to process onboarding request", 500)
     }
 }
 
@@ -124,7 +125,7 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json(data)
     } catch (error: any) {
         console.error("PATCH /api/hr/onboarding error:", error)
-        return NextResponse.json({ error: error.message || "Failed to update task" }, { status: 500 })
+        return serverError(error, "Failed to update task", 500)
     }
 }
 
@@ -150,6 +151,6 @@ export async function DELETE(request: NextRequest) {
         return NextResponse.json({ success: true })
     } catch (error: any) {
         console.error("DELETE /api/hr/onboarding error:", error)
-        return NextResponse.json({ error: error.message || "Failed to delete task" }, { status: 500 })
+        return serverError(error, "Failed to delete task", 500)
     }
 }

@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
@@ -31,7 +32,7 @@ export async function GET() {
         return NextResponse.json(data || [])
     } catch (error: any) {
         console.error("GET /api/hr/reviews error:", error)
-        return NextResponse.json({ error: error.message || "Failed to fetch reviews" }, { status: 500 })
+        return serverError(error, "Failed to fetch reviews", 500)
     }
 }
 
@@ -75,7 +76,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(data, { status: 201 })
     } catch (error: any) {
         console.error("POST /api/hr/reviews error:", error)
-        return NextResponse.json({ error: error.message || "Failed to create review" }, { status: 500 })
+        return serverError(error, "Failed to create review", 500)
     }
 }
 
@@ -108,6 +109,6 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json(data)
     } catch (error: any) {
         console.error("PATCH /api/hr/reviews error:", error)
-        return NextResponse.json({ error: error.message || "Failed to update review" }, { status: 500 })
+        return serverError(error, "Failed to update review", 500)
     }
 }

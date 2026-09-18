@@ -1,3 +1,4 @@
+import { serverError } from "@/lib/api-errors"
 import { createClient } from "@/lib/supabase/server"
 import { NextRequest, NextResponse } from "next/server"
 
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
         return NextResponse.json(data || [])
     } catch (error: any) {
         console.error("GET /api/activity error:", error)
-        return NextResponse.json({ error: error.message || "Failed to fetch activity" }, { status: 500 })
+        return serverError(error, "Failed to fetch activity", 500)
     }
 }
 
@@ -61,6 +62,6 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(data, { status: 201 })
     } catch (error: any) {
         console.error("POST /api/activity error:", error)
-        return NextResponse.json({ error: error.message || "Failed to log activity" }, { status: 500 })
+        return serverError(error, "Failed to log activity", 500)
     }
 }
