@@ -1,5 +1,6 @@
 "use client"
 
+import { localToday, localDateOf } from "@/lib/date-range"
 import { useState, useEffect } from "react"
 import useSWR from "swr"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
@@ -47,7 +48,7 @@ export function CreateReceiptModal({ open, onOpenChange, onSuccess, initialData 
     const [receiptNumber, setReceiptNumber] = useState("")
     const [paymentMethod, setPaymentMethod] = useState("bank_transfer")
     const [reference, setReference] = useState("")
-    const [paidAt, setPaidAt] = useState(new Date().toISOString().split('T')[0])
+    const [paidAt, setPaidAt] = useState(localToday())
     const [notes, setNotes] = useState("")
 
     const selectedInvoice = invoices.find(i => i.id === invoiceId)
@@ -82,7 +83,7 @@ export function CreateReceiptModal({ open, onOpenChange, onSuccess, initialData 
                 setReceiptNumber(initialData.receipt_number || "")
                 setPaymentMethod(initialData.method || "bank_transfer")
                 setReference(initialData.reference || "")
-                setPaidAt(initialData.paid_at ? new Date(initialData.paid_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0])
+                setPaidAt(initialData.paid_at ? localDateOf(initialData.paid_at) : localToday())
                 setNotes(initialData.notes || "")
                 setPreviewNumber("")
             } else {
@@ -91,7 +92,7 @@ export function CreateReceiptModal({ open, onOpenChange, onSuccess, initialData 
                 setReceiptNumber("")
                 setPaymentMethod("bank_transfer")
                 setReference("")
-                setPaidAt(new Date().toISOString().split('T')[0])
+                setPaidAt(localToday())
                 setNotes("")
                 fetch("/api/payments/next-number")
                     .then(r => r.ok ? r.json() : null)

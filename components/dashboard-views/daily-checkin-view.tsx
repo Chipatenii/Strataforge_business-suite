@@ -1,5 +1,6 @@
 "use client"
 
+import { localToday } from "@/lib/date-range"
 import { useEffect, useState } from "react"
 import { DailyCheckIn } from "@/lib/types"
 import { Textarea } from "@/components/ui/textarea"
@@ -31,7 +32,7 @@ export function DailyCheckInView({ userId }: { userId: string, userName: string 
         const data = await response.json()
         setCheckIns(data)
 
-        const today = new Date().toISOString().split("T")[0]
+        const today = localToday()
         const userCheckIn = data.find((c: DailyCheckIn) => c.user_id === userId && c.date === today)
         if (userCheckIn) {
           setHasCheckedInToday(true)

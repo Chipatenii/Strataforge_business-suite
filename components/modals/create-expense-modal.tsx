@@ -1,5 +1,6 @@
 "use client"
 
+import { localToday } from "@/lib/date-range"
 import { useState, useEffect } from "react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
@@ -24,7 +25,7 @@ export function CreateExpenseModal({ open, onOpenChange, onSuccess, initialData 
         category: "Other",
         description: "",
         currency: "ZMW",
-        date: new Date().toISOString().split("T")[0]
+        date: localToday()
     })
 
     useEffect(() => {
@@ -35,7 +36,7 @@ export function CreateExpenseModal({ open, onOpenChange, onSuccess, initialData 
                     category: initialData.category || "Other",
                     description: initialData.description || "",
                     currency: initialData.currency || "ZMW",
-                    date: initialData.date || new Date().toISOString().split("T")[0]
+                    date: initialData.date || localToday()
                 })
             } else {
                 setFormData({
@@ -43,7 +44,7 @@ export function CreateExpenseModal({ open, onOpenChange, onSuccess, initialData 
                     category: "Other",
                     description: "",
                     currency: "ZMW",
-                    date: new Date().toISOString().split("T")[0]
+                    date: localToday()
                 })
             }
         }

@@ -1,5 +1,6 @@
 "use client"
 
+import { localToday, localDateOf } from "@/lib/date-range"
 import { useState, useEffect } from "react"
 import useSWR from "swr"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
@@ -43,7 +44,7 @@ export function CreateInvoiceModal({ open, onOpenChange, onSuccess, invoiceToEdi
     const [currency, setCurrency] = useState("ZMW")
     const [invoiceNumber, setInvoiceNumber] = useState("")
     const [orderNumber, setOrderNumber] = useState("")
-    const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0])
+    const [invoiceDate, setInvoiceDate] = useState(localToday())
     const [dueDate, setDueDate] = useState("")
 
     const [discountRate, setDiscountRate] = useState(0)
@@ -64,8 +65,8 @@ export function CreateInvoiceModal({ open, onOpenChange, onSuccess, invoiceToEdi
                 setCurrency(invoiceToEdit.currency || "ZMW")
                 setInvoiceNumber(invoiceToEdit.invoice_number || "")
                 setOrderNumber(invoiceToEdit.order_number || "")
-                setInvoiceDate(new Date(invoiceToEdit.created_at).toISOString().split('T')[0])
-                setDueDate(invoiceToEdit.due_date ? new Date(invoiceToEdit.due_date).toISOString().split('T')[0] : "")
+                setInvoiceDate(localDateOf(invoiceToEdit.created_at))
+                setDueDate(invoiceToEdit.due_date ? localDateOf(invoiceToEdit.due_date) : "")
                 setDiscountRate(invoiceToEdit.discount_rate || 0)
                 setAdjustment(invoiceToEdit.adjustment || 0)
                 setCustomerNotes(invoiceToEdit.customer_notes || "")
@@ -94,7 +95,7 @@ export function CreateInvoiceModal({ open, onOpenChange, onSuccess, invoiceToEdi
                 setCurrency("ZMW")
                 setInvoiceNumber("")
                 setOrderNumber("")
-                setInvoiceDate(new Date().toISOString().split('T')[0])
+                setInvoiceDate(localToday())
                 setDueDate("")
                 setDiscountRate(0)
                 setAdjustment(0)

@@ -35,7 +35,13 @@
 export const DEFAULT_TZ_OFFSET_MINUTES = 120 // UTC+2, Africa/Lusaka
 
 export function workspaceOffsetMinutes(): number {
-    const raw = process.env.PAYROLL_TIMEZONE_OFFSET_MINUTES
+    // NEXT_PUBLIC_ first so the browser and the server resolve the SAME offset.
+    // A server-only variable would make "today" mean different things on each
+    // side, which is the bug this module exists to remove.
+    const raw =
+        process.env.NEXT_PUBLIC_WORKSPACE_TZ_OFFSET_MINUTES ??
+        process.env.PAYROLL_TIMEZONE_OFFSET_MINUTES
+
     if (!raw) return DEFAULT_TZ_OFFSET_MINUTES
     const parsed = Number(raw)
     return Number.isFinite(parsed) ? parsed : DEFAULT_TZ_OFFSET_MINUTES

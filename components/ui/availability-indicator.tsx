@@ -1,5 +1,6 @@
 "use client"
 
+import { localToday } from "@/lib/date-range"
 import { useEffect, useState } from "react"
 import { createClient } from "@/lib/supabase/client"
 
@@ -34,7 +35,7 @@ export function AvailabilityIndicator({ userId, className = "", showText = false
                 } else {
                     // Check last activity from profiles or session if available
                     // For now, if not clocked in, we check if they checked in today
-                    const today = new Date().toISOString().split("T")[0]
+                    const today = localToday()
                     const { data: checkIn } = await supabase
                         .from("daily_checkins")
                         .select("id")

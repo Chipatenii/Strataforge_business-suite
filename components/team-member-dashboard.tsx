@@ -1,5 +1,6 @@
 "use client"
 
+import { localToday } from "@/lib/date-range"
 import { getNavItemsForRole } from "@/lib/navigation"
 import { useEffect, useState, useCallback, useMemo } from "react"
 import { createClient } from "@/lib/supabase/client"
@@ -68,7 +69,7 @@ export function TeamMemberDashboard({
       setTasks(tasksData)
 
       // Today's time logs
-      const today = new Date().toISOString().split("T")[0]
+      const today = localToday()
       const { data: logsData } = await supabase
         .from("time_logs")
         .select("*")

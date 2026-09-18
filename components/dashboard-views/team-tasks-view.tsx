@@ -1,5 +1,6 @@
 "use client"
 
+import { localToday } from "@/lib/date-range"
 import { useState, useCallback } from "react"
 import useSWR from "swr"
 import { Plus, CheckCircle, Clock, Pause, Play } from "lucide-react"
@@ -55,7 +56,7 @@ export function TeamTasksView({
             if (res.ok) tasksData = await res.json()
         }
 
-        const today = new Date().toISOString().split("T")[0]
+        const today = localToday()
         const { data: logsData } = await supabase
             .from("time_logs")
             .select("*")

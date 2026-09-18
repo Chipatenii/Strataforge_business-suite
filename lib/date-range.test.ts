@@ -122,3 +122,62 @@ describe("localToday", () => {
         expect(localToday(ZM, at0100Local)).toBe("2026-09-17")
     })
 })
+
+// ---------------------------------------------------------------------------
+// Consistency: 19 call sites computed "today" as
+//   new Date().toISOString().split("T")[0]
+// which is the UTC date. In Zambia (UTC+2) that is yesterday between local
+// 00:00 and 02:00 every single day. Concretely:
+//
+//   app/api/checkins/route.ts   the "already checked in today" guard compared
+//                               against the UTC date, so a user could check in
+//                               twice inside one local day
+//   my-day-view                 dueToday / overdue computed against the wrong day
+//   team-member-dashboard       "Time today" included part of yesterday
+//   the finance modals          a date picker defaulting to "today" opened on
+//                               yesterday
+//
+// All 19 now share localToday(), so they agree with each other and with the
+// server's month boundaries.
+// ---------------------------------------------------------------------------
+
+describe("localToday consistency", () => {
+    it("is the local date during the UTC-offset window, not the UTC date", () => {
+        // 00:30 local on 17 Sep in Zambia is 22:30Z on 16 Sep.
+        const justAfterLocalMidnight = new Date("2026-09-16T22:30:00.000Z")
+
+        expect(justAfterLocalMidnight.toISOString().split("T")[0]).toBe("2026-09-16") // the old bug
+        expect(localToday(ZM, justAfterLocalMidnight)).toBe("2026-09-17")             // correct
+    })
+
+    it("agrees with localDateOf for the same instant", () => {
+        const now = new Date("2026-09-16T22:30:00.000Z")
+        expect(localToday(ZM, now)).toBe(localDateOf(now, ZM))
+    })
+
+    it("falls inside the month range it belongs to", () => {
+        // The check-in guard and the payroll window must agree on the day.
+        const lateOnLastDay = new Date("2026-09-30T20:00:00.000Z")
+        const today = localToday(ZM, lateOnLastDay)
+        const sep = monthRange(2026, 9, ZM)
+
+        expect(today).toBe("2026-09-30")
+        expect(today >= sep.startLocalDate && today <= sep.endLocalDate).toBe(true)
+    })
+
+    it("rolls over at local midnight, not UTC midnight", () => {
+        const beforeLocalMidnight = new Date("2026-09-16T21:59:00.000Z") // 23:59 local
+        const afterLocalMidnight = new Date("2026-09-16T22:01:00.000Z")  // 00:01 local
+
+        expect(localToday(ZM, beforeLocalMidnight)).toBe("2026-09-16")
+        expect(localToday(ZM, afterLocalMidnight)).toBe("2026-09-17")
+    })
+
+    it("does not roll over at UTC midnight", () => {
+        const beforeUtcMidnight = new Date("2026-09-16T23:59:00.000Z") // 01:59 local, 17th
+        const afterUtcMidnight = new Date("2026-09-17T00:01:00.000Z")  // 02:01 local, 17th
+
+        expect(localToday(ZM, beforeUtcMidnight)).toBe("2026-09-17")
+        expect(localToday(ZM, afterUtcMidnight)).toBe("2026-09-17")
+    })
+})

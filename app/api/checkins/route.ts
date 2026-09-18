@@ -1,3 +1,4 @@
+import { localToday } from "@/lib/date-range"
 import { NextResponse } from "next/server"
 import { createClient } from "@/lib/supabase/server"
 
@@ -9,7 +10,7 @@ export async function GET() {
         if (authError || !user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
         
         // Get today's checkins limit to today in UTC or server time
-        const today = new Date().toISOString().split("T")[0]
+        const today = localToday()
         
         const { data, error } = await (await supabase)
             .from("daily_checkins")
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "Missing required fields" }, { status: 400 })
         }
         
-        const today = new Date().toISOString().split("T")[0]
+        const today = localToday()
         
         // Check if already checked in today
         const { data: existing, error: existingError } = await (await supabase)

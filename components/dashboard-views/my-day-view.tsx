@@ -1,5 +1,6 @@
 "use client"
 
+import { localToday } from "@/lib/date-range"
 import { useState, useCallback } from "react"
 import useSWR from "swr"
 import { Sun, CheckCircle, Clock, AlertCircle, Calendar as CalendarIcon, Zap, Star, Play, Pause } from "lucide-react"
@@ -63,7 +64,7 @@ export function MyDayView({ userId, userName }: MyDayViewProps) {
         let fetchedMembers: UserProfile[] = []
         if (membersRes.ok) fetchedMembers = await membersRes.json()
 
-        const today = new Date().toISOString().split('T')[0]
+        const today = localToday()
         const { data: logs } = await supabase
             .from('time_logs')
             .select('*')
@@ -181,7 +182,7 @@ export function MyDayView({ userId, userName }: MyDayViewProps) {
         </div>
     )
 
-    const todayStr = new Date().toISOString().split('T')[0]
+    const todayStr = localToday()
     const dueToday = tasks.filter(t => t.due_date && t.due_date.startsWith(todayStr))
     const overdue = tasks.filter(t => t.due_date && t.due_date < todayStr)
     const highPriority = tasks.filter(t => t.priority === 'high' && !dueToday.includes(t) && !overdue.includes(t))

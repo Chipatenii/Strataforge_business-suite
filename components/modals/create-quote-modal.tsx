@@ -1,5 +1,6 @@
 "use client"
 
+import { localToday, localDateOf } from "@/lib/date-range"
 import { useState, useEffect } from "react"
 import useSWR from "swr"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
@@ -42,7 +43,7 @@ export function CreateQuoteModal({ open, onOpenChange, onSuccess, initialData }:
     const [clientId, setClientId] = useState("")
     const [currency, setCurrency] = useState("ZMW")
     const [quoteNumber, setQuoteNumber] = useState("")
-    const [quoteDate, setQuoteDate] = useState(new Date().toISOString().split('T')[0])
+    const [quoteDate, setQuoteDate] = useState(localToday())
     const [validUntil, setValidUntil] = useState("")
 
     const [discountRate, setDiscountRate] = useState(0)
@@ -62,7 +63,7 @@ export function CreateQuoteModal({ open, onOpenChange, onSuccess, initialData }:
                 setClientId(initialData.client_id || "")
                 setCurrency(initialData.currency || "ZMW")
                 setQuoteNumber(initialData.quote_number || "")
-                setQuoteDate(initialData.created_at ? new Date(initialData.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0])
+                setQuoteDate(initialData.created_at ? localDateOf(initialData.created_at) : localToday())
                 setValidUntil(initialData.valid_until ? initialData.valid_until.split('T')[0] : "")
                 setDiscountRate(initialData.discount_rate || 0)
                 setAdjustment(initialData.adjustment || 0)
@@ -91,7 +92,7 @@ export function CreateQuoteModal({ open, onOpenChange, onSuccess, initialData }:
                 // reset, so "New Quote" inherited the previously edited quote's
                 // currency and expiry date.
                 setCurrency("ZMW")
-                setQuoteDate(new Date().toISOString().split('T')[0])
+                setQuoteDate(localToday())
                 setValidUntil("")
                 setDiscountRate(0)
                 setAdjustment(0)
