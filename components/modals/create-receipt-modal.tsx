@@ -12,6 +12,7 @@ import { Invoice, OrganizationSettings, Payment } from "@/lib/types"
 import { PDFService } from "@/lib/pdf-service"
 import { toast } from "sonner"
 import { formatCurrency } from "@/lib/format"
+import { roundMoney } from "@/lib/money"
 import { SectionHeading } from "@/components/ui/section-heading"
 
 interface CreateReceiptModalProps {
@@ -50,7 +51,27 @@ export function CreateReceiptModal({ open, onOpenChange, onSuccess, initialData 
     const [notes, setNotes] = useState("")
 
     const selectedInvoice = invoices.find(i => i.id === invoiceId)
-    const invoiceBalance = selectedInvoice ? selectedInvoice.amount : 0
+
+    // The OUTSTANDING balance, not the invoice total.
+    //
+    // This was `selectedInvoice.amount`, which ignores every payment already
+    // recorded. On a K10,000 invoice with K4,000 paid it prefilled 10,000, the
+    // server rejected it with 422 "Payment amount exceeds balance due", and the
+    // modal surfaced a hardcoded "Failed to create receipt" without reading
+    // `details`. The user saw a failure with no reason on a perfectly valid
+    // part-payment.
+    //
+    // When editing an existing receipt, that receipt's own amount is added
+    // back, otherwise changing an unrelated field on a fully-settling payment
+    // would look like an overpayment.
+    const paidSoFar = (selectedInvoice?.payments ?? [])
+        .reduce((sum: number, p: any) => sum + (p.amount ?? 0), 0)
+    const ownPriorAmount = initialData?.id
+        ? ((selectedInvoice?.payments ?? []).find((p: any) => p.id === initialData.id)?.amount ?? 0)
+        : 0
+    const invoiceBalance = selectedInvoice
+        ? roundMoney((selectedInvoice.amount ?? 0) - paidSoFar + ownPriorAmount)
+        : 0
 
     useEffect(() => {
         if (open) {
@@ -83,7 +104,11 @@ export function CreateReceiptModal({ open, onOpenChange, onSuccess, initialData 
     const handleInvoiceSelect = (id: string) => {
         setInvoiceId(id)
         const invoice = invoices.find(i => i.id === id)
-        if (invoice) setAmount(invoice.amount)
+        if (invoice) {
+            // Prefill the outstanding balance, not the full invoice total.
+            const alreadyPaid = (invoice.payments ?? []).reduce((s: number, p: any) => s + (p.amount ?? 0), 0)
+            setAmount(roundMoney((invoice.amount ?? 0) - alreadyPaid))
+        }
     }
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -110,7 +135,13 @@ export function CreateReceiptModal({ open, onOpenChange, onSuccess, initialData 
                 body: JSON.stringify(payload)
             })
 
-            if (!res.ok) throw new Error(`Failed to ${initialData ? 'update' : 'create'} receipt`)
+            if (!res.ok) {
+                // Read the server's reason. This threw a hardcoded string, so a
+                // 422 "Payment amount exceeds balance due (balance: 6000.00)"
+                // reached the user as an unexplained failure.
+                const err = await res.json().catch(() => ({} as any))
+                throw new Error(err.details || err.error || `Failed to ${initialData ? 'update' : 'create'} receipt`)
+            }
 
             if ((e.nativeEvent as any).submitter?.name === "download") {
                 const saved = await res.json()
@@ -127,7 +158,7 @@ export function CreateReceiptModal({ open, onOpenChange, onSuccess, initialData 
             toast.success(initialData ? "Receipt updated successfully" : "Receipt created successfully")
         } catch (error) {
             console.error(error)
-            toast.error(`Failed to ${initialData ? 'update' : 'create'} receipt`)
+            toast.error(error instanceof Error ? error.message : `Failed to ${initialData ? 'update' : 'create'} receipt`)
         } finally {
             setLoading(false)
         }

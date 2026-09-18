@@ -1,3 +1,4 @@
+import { scrub } from "@/lib/api-errors"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { createExpenseSchema } from "@/lib/schemas"
@@ -170,7 +171,26 @@ export async function PATCH(request: NextRequest) {
             try {
                 await postExpense(admin, expense)
             } catch (ledgerErr) {
-                console.error("Ledger posting failed for expense:", expense.id, ledgerErr)
+                // Same reasoning as the payments route: a swallowed ledger
+                // failure means the expense exists and the journal entry does
+                // not, and the trial balance drifts with no signal.
+                const reason = scrub(ledgerErr)
+                console.error(`[ledger] posting failed for expense ${expense.id}: ${reason}`)
+                await admin.from("activity_logs").insert({
+                    actor_user_id: user.id,
+                    action: "ledger_posting_failed",
+                    entity_type: "expense",
+                    entity_id: expense.id,
+                    metadata: { reason, amount: expense.amount },
+                })
+                return NextResponse.json(
+                    {
+                        ...expense,
+                        warning: "Expense saved, but it could not be posted to the general ledger.",
+                        ledger_posted: false,
+                    },
+                    { status: 207 }
+                )
             }
         }
 

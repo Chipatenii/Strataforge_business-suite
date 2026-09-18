@@ -1,5 +1,6 @@
 "use client"
 
+import { fetcher } from "@/lib/fetcher"
 import { useMemo, useState } from "react"
 import useSWR from "swr"
 import { BookOpen, BookText, Scale, RefreshCw } from "lucide-react"
@@ -9,7 +10,6 @@ import { Input } from "@/components/ui/input"
 import type { Account, AccountBalance, JournalEntry, JournalLine } from "@/lib/types"
 import { formatZMW } from "@/lib/format"
 
-const fetcher = (url: string) => fetch(url).then(r => r.json())
 
 export function AccountingView({ hideHeader = false }: { hideHeader?: boolean }) {
     return (

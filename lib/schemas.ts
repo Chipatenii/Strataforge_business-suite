@@ -93,7 +93,15 @@ export const createDealSchema = z.object({
   expected_close_date: z.string().optional().nullable(),
 })
 
-export const createMeetingSchema = z.object({
+/**
+ * The meeting fields, without the cross-field refinement.
+ *
+ * `createMeetingSchema` below adds `.refine()`, which produces a ZodEffects
+ * and therefore has no `.partial()`. PATCH needs a partial form to validate an
+ * update, so the object is exported separately rather than leaving the route
+ * to pass its raw body through unvalidated.
+ */
+export const meetingFieldsSchema = z.object({
   title: z.string().min(1, "Title is required"),
   client_id: z.string().uuid().optional().nullable(),
   project_id: z.string().uuid().optional().nullable(),
@@ -103,15 +111,35 @@ export const createMeetingSchema = z.object({
   mode: z.enum(["InPerson", "Zoom", "GoogleMeet", "PhoneCall"]),
   location: z.string().optional(),
   agenda: z.string().optional(),
+  // The modal has collected these two for a long time and the schema omitted
+  // them, so zod stripped them and the route saved a meeting without its link
+  // or notes behind a success toast. `meeting_link` gained its column in
+  // migration 059; `meeting_notes` has existed since migration 012a.
+  meeting_link: z.string().url("Meeting link must be a valid URL").optional().nullable(),
+  meeting_notes: z.string().optional().nullable(),
   assigned_to_user_id: z.string().uuid().optional().nullable(),
   attendee_ids: z.array(z.string().uuid()).optional(),
-}).refine(
-  (m) => {
-    if (!m.date_time_end) return true
-    return new Date(m.date_time_end) > new Date(m.date_time_start)
-  },
-  { message: "Meeting end time must be after start time", path: ["date_time_end"] }
-)
+})
+
+const endAfterStart = (m: { date_time_start?: string | null; date_time_end?: string | null }) => {
+  if (!m.date_time_end || !m.date_time_start) return true
+  return new Date(m.date_time_end) > new Date(m.date_time_start)
+}
+
+export const createMeetingSchema = meetingFieldsSchema.refine(endAfterStart, {
+  message: "Meeting end time must be after start time",
+  path: ["date_time_end"],
+})
+
+/**
+ * Partial form for PATCH. The end-after-start rule still applies when both
+ * values are present in the update; it was previously enforced only in the
+ * modal and not on the server at all.
+ */
+export const updateMeetingSchema = meetingFieldsSchema.partial().refine(endAfterStart, {
+  message: "Meeting end time must be after start time",
+  path: ["date_time_end"],
+})
 
 export const createExpenseSchema = z.object({
   amount: z.number().positive("Amount must be greater than 0"),

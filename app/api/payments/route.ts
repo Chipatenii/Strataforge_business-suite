@@ -7,6 +7,7 @@ import { z } from "zod"
 import { withDocumentNumber } from "@/lib/utils/document-numbers"
 import { postPayment, reverseEntry } from "@/lib/ledger/post"
 import { resolveInvoiceTotal, roundMoney } from "@/lib/money"
+import { scrub } from "@/lib/api-errors"
 
 export const dynamic = 'force-dynamic'
 
@@ -186,6 +187,15 @@ export async function POST(request: NextRequest) {
               )
 
         // 2. Post to General Ledger (cash-basis: Dr Cash/Bank, Cr Revenue)
+        //
+        // A ledger failure used to be console.error'd and swallowed: the money
+        // was recorded, the journal entry was not, and nobody was told. The
+        // trial balance then drifted from the payments table with no signal
+        // that it had. Compliance.md 2 treats the ledger as load-bearing, so
+        // the response now reports the failure while keeping the payment,
+        // which is the safer half to retain: the cash physically arrived.
+        let ledgerPosted = true
+        let ledgerError: string | null = null
         try {
             await postPayment(admin, payment, {
                 invoice_number: invoice.invoice_number,
@@ -193,11 +203,37 @@ export async function POST(request: NextRequest) {
                 project_id: invoice.project_id,
             })
         } catch (ledgerErr) {
-            console.error("Ledger posting failed for payment:", payment.id, ledgerErr)
+            ledgerPosted = false
+            ledgerError = scrub(ledgerErr)
+            console.error(`[ledger] posting failed for payment ${payment.id}: ${ledgerError}`)
+
+            // Leave a durable marker. A console line in a serverless log is not
+            // a reconciliation trail; this row is queryable.
+            await admin.from("activity_logs").insert({
+                actor_user_id: user.id,
+                action: "ledger_posting_failed",
+                entity_type: "payment",
+                entity_id: payment.id,
+                metadata: { reason: ledgerError, amount: payment.amount },
+            })
         }
 
         // 3. Update Invoice Status
         await reevaluateInvoiceStatus(admin, invoice_id)
+
+        // 207: the payment was recorded, part of the operation did not
+        // complete. Silently returning 200 is what let the ledger drift.
+        if (!ledgerPosted) {
+            return NextResponse.json(
+                {
+                    ...payment,
+                    warning: "Payment recorded, but it could not be posted to the general ledger. " +
+                             "The trial balance will not include it until an admin reposts it.",
+                    ledger_posted: false,
+                },
+                { status: 207 }
+            )
+        }
 
         return NextResponse.json(payment)
 

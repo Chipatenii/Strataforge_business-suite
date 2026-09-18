@@ -1,5 +1,6 @@
 "use client"
 
+import { fetcher } from "@/lib/fetcher"
 import { useEffect, useMemo, useState } from "react"
 import useSWR from "swr"
 import { AlertCircle, Clock } from "lucide-react"
@@ -19,7 +20,6 @@ export function VAOverview({ userName, userId, onViewChange }: VAOverviewProps) 
     const [selectedTaskDetail, setSelectedTaskDetail] = useState<Task | null>(null)
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false)
 
-    const fetcher = (url: string) => fetch(url).then(r => r.json())
     const swrOpts = { refreshInterval: 30_000, revalidateOnFocus: true }
     const { data: tasksRaw = [] } = useSWR<Task[]>(`/api/tasks?assignee_id=${userId}&status=todo`, fetcher, swrOpts)
     const tasks = Array.isArray(tasksRaw) ? tasksRaw.slice(0, 5) : []

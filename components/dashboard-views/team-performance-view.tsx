@@ -1,5 +1,6 @@
 "use client"
 
+import { fetcher } from "@/lib/fetcher"
 import useSWR from "swr"
 import { Clock, Crown, TrendingUp, TrendingDown, AlertCircle, CheckCircle2 } from "lucide-react"
 import { useRealtimeSubscription } from "@/hooks/use-realtime-subscription"
@@ -27,7 +28,6 @@ interface PerformanceStats {
 }
 
 export function TeamPerformanceView() {
-  const fetcher = (url: string) => fetch(url).then(r => r.json())
   const { data: stats, isLoading: loading, mutate } = useSWR<PerformanceStats>(
     '/api/admin/performance',
     fetcher,

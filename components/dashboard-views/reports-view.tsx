@@ -1,5 +1,6 @@
 "use client"
 
+import { monthRange } from "@/lib/date-range"
 import { useEffect, useState, Fragment } from "react"
 import useSWR from "swr"
 import { Download, Loader2, Pencil, Trash2 } from "lucide-react"
@@ -292,7 +293,7 @@ function WorkforceReports() {
 
     const [year, month] = selectedMonth.split("-")
     const startDate = `${year}-${month}-01`
-    const endDate = new Date(Number.parseInt(year), Number.parseInt(month), 0).toISOString().split("T")[0]
+    const endDate = monthRange(Number.parseInt(year), Number.parseInt(month)).endLocalDate
 
     const { data: reportData, isLoading: loading, mutate: loadReports } = useSWR(
         ["/api/admin/reports", { startDate, endDate }],

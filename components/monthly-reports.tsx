@@ -1,5 +1,6 @@
 "use client"
 
+import { monthRange } from "@/lib/date-range"
 import { useEffect, useState, useCallback, Fragment } from "react"
 import { useRouter } from "next/navigation"
 import { ArrowLeft, Download } from "lucide-react"
@@ -55,7 +56,7 @@ export function MonthlyReports() {
     try {
       const [year, month] = selectedMonth.split("-")
       const startDate = `${year}-${month}-01`
-      const endDate = new Date(Number.parseInt(year), Number.parseInt(month), 0).toISOString().split("T")[0]
+      const endDate = monthRange(Number.parseInt(year), Number.parseInt(month)).endLocalDate
 
       const response = await fetch("/api/admin/reports", {
         method: "POST",

@@ -1,5 +1,6 @@
 "use client"
 
+import { fetcher } from "@/lib/fetcher"
 import { useState, useMemo } from "react"
 import useSWR from "swr"
 import { Plus, FileText, ChevronDown, TrendingUp, TrendingDown, RefreshCcw } from "lucide-react"
@@ -32,7 +33,6 @@ export function VAFinance({ userName, userRole }: VAFinanceProps) {
   const [fiscalYear, setFiscalYear] = useState("this-month")
   const [invoiceToEdit, setInvoiceToEdit] = useState<Invoice | null>(null)
 
-  const fetcher = (url: string) => fetch(url).then(r => r.json())
 
   const { data: invoices = [], isLoading: loadingInvoices, mutate: mutateInvoices } = useSWR<Invoice[]>("/api/invoices", fetcher)
   const { data: clients = [], mutate: mutateClients } = useSWR<any[]>("/api/admin/clients", fetcher)

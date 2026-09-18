@@ -1,5 +1,6 @@
 "use client"
 
+import { fetcher } from "@/lib/fetcher"
 import { sanitizeUrl } from "@/lib/url-safety"
 import { useState, useMemo } from "react"
 import useSWR from "swr"
@@ -43,8 +44,6 @@ export function MeetingsView() {
     const [search, setSearch] = useState("")
     const [activeTab, setActiveTab] = useState<FilterTab>("All")
     const [deletingId, setDeletingId] = useState<string | null>(null)
-
-    const fetcher = (url: string) => fetch(url).then(r => r.json())
     const { data: meetings = [], isLoading: loading, mutate: fetchMeetings } = useSWR<Meeting[]>("/api/meetings", fetcher)
     const { data: membersData } = useSWR<UserProfile[]>("/api/admin/members", fetcher)
     const memberById = useMemo(() => {

@@ -1,7 +1,7 @@
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
-import { createMeetingSchema } from "@/lib/schemas"
-import { isStaffRole } from "@/lib/permissions"
+import { createMeetingSchema, updateMeetingSchema } from "@/lib/schemas"
+import { isStaffRole, hasPermission } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
 import { type NextRequest, NextResponse } from "next/server"
 
@@ -141,10 +141,47 @@ export async function PATCH(request: NextRequest) {
         }
 
         const body = await request.json()
-        const { id, attendee_ids: rawAttendeeIds, ...updates } = body
+        const { id, attendee_ids: rawAttendeeIds, ...rawUpdates } = body
 
         if (!id) {
             return NextResponse.json({ error: "Meeting ID required" }, { status: 400 })
+        }
+
+        // PATCH previously passed the raw body straight to .update(), which is
+        // mass assignment: any column on `meetings` could be set by any signed-in
+        // caller, and an unknown key (meeting_link, before migration 059) reached
+        // PostgREST and returned 500. The end-after-start rule enforced in the
+        // modal was not enforced here at all.
+        const updateValidation = updateMeetingSchema.safeParse(rawUpdates)
+        if (!updateValidation.success) {
+            return NextResponse.json(
+                { error: "Validation failed", details: updateValidation.error.format() },
+                { status: 400 }
+            )
+        }
+        const updates: Record<string, any> = { ...updateValidation.data }
+
+        // Only the requester, the assignee, or someone with meetings:write may
+        // change a meeting.
+        const { data: existingMeeting } = await admin
+            .from("meetings")
+            .select("requested_by_user_id, assigned_to_user_id")
+            .eq("id", id)
+            .maybeSingle()
+
+        if (!existingMeeting) {
+            return NextResponse.json({ error: "Meeting not found" }, { status: 404 })
+        }
+
+        const { data: callerProfile } = await admin
+            .from("profiles").select("role").eq("id", user.id).single()
+
+        const isParticipant =
+            existingMeeting.requested_by_user_id === user.id ||
+            existingMeeting.assigned_to_user_id === user.id
+
+        if (!isParticipant && !hasPermission(callerProfile?.role as UserProfile["role"] | undefined, "meetings:write")) {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 })
         }
 
         // If the caller sent attendee changes, build the canonical list and

@@ -1,5 +1,6 @@
 "use client"
 
+import { fetcher } from "@/lib/fetcher"
 import { useState, useEffect, useCallback, useRef } from "react"
 import useSWR from "swr"
 import {
@@ -222,8 +223,6 @@ export function VASOPs() {
             })
         })
     }, [supabase])
-
-    const fetcher = (url: string) => fetch(url).then(r => r.json())
     const { data: sopsData = [], isLoading: loading, mutate: fetchSOPs } = useSWR<SOP[]>("/api/sops", fetcher)
     const sops = Array.isArray(sopsData) ? sopsData : []
 

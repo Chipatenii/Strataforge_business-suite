@@ -1,3 +1,4 @@
+import { workspaceOffsetMinutes, localDayStartUtc, localDayEndUtc, localDateOf } from "@/lib/date-range"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { createClient } from "@/lib/supabase/server"
 import { hasPermission } from "@/lib/permissions"
@@ -34,11 +35,23 @@ export async function POST(request: NextRequest) {
     // restrict results to only the currently logged-in user's records.
     // is_approved is included so we can split verified (paid) hours from
     // pending (claimed but not yet verified by an admin).
+    // Boundaries are the workspace's local midnights converted to UTC
+    // instants, not the date string with a hardcoded Z appended.
+    //
+    // The old form made a "September" report run from local 1 Sep 02:00 to
+    // local 30 Sep 01:59 in Zambia (UTC+2). Hours logged on the last day of
+    // the month after 02:00 fell outside it, and the next month started at
+    // local 1 Oct 02:00, so they landed in no report at all. That is roughly
+    // one working day of unpaid time per person per month.
+    const offsetMinutes = workspaceOffsetMinutes()
+    const rangeStartUtc = localDayStartUtc(startDate, offsetMinutes)
+    const rangeEndUtc = localDayEndUtc(endDate, offsetMinutes)
+
     const { data: timeLogs, error: logsError } = await admin
       .from("time_logs")
       .select("user_id, duration_minutes, clock_in, task_id, is_approved")
-      .gte("clock_in", `${startDate}T00:00:00.000Z`)
-      .lte("clock_in", `${endDate}T23:59:59.999Z`)
+      .gte("clock_in", rangeStartUtc)
+      .lte("clock_in", rangeEndUtc)
 
     if (logsError) throw logsError
 
@@ -108,7 +121,10 @@ export async function POST(request: NextRequest) {
           report.pending_minutes += minutes
         }
 
-        const date = new Date(log.clock_in).toISOString().split("T")[0]
+        // Bucket by the LOCAL calendar day. Using the UTC date counted a
+        // shift spanning local midnight as two days, inflating the
+        // days-worked denominator behind average_hours_per_day.
+        const date = localDateOf(log.clock_in, offsetMinutes)
         daysWorked.add(`${log.user_id}-${date}`)
         report.dailyMinutes.set(date, (report.dailyMinutes.get(date) || 0) + minutes)
         totalMinutes += minutes
