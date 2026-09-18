@@ -4,7 +4,7 @@ import { buildAuthUrl } from "@/lib/google/drive"
 import { hasPermission } from "@/lib/permissions"
 import type { UserProfile } from "@/lib/types"
 import { NextResponse } from "next/server"
-import crypto from "crypto"
+import { createOAuthState } from "@/lib/oauth-state"
 
 // GET /api/integrations/google/connect — start OAuth flow (admin only)
 export async function GET() {
@@ -18,11 +18,9 @@ export async function GET() {
             return NextResponse.json({ error: "Only admins can connect Google Drive" }, { status: 403 })
         }
 
-        // Signed state: base64(userId).sha256(userId+secret) — verified in callback.
-        const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || "fallback"
-        const payload = Buffer.from(user.id).toString("base64url")
-        const signature = crypto.createHmac("sha256", secret).update(user.id).digest("base64url")
-        const state = `${payload}.${signature}`
+        // Signed, nonced, expiring state. The previous scheme was a pure
+        // function of the user id, so it never changed and never expired.
+        const state = createOAuthState(user.id)
 
         return NextResponse.redirect(buildAuthUrl(state))
     } catch (error: any) {

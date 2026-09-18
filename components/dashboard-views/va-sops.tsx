@@ -13,6 +13,7 @@ import { SOP, UserProfile } from "@/lib/types"
 import { createClient } from "@/lib/supabase/client"
 import { toast } from "sonner"
 import { hasPermission } from "@/lib/permissions"
+import { sanitizeUrl } from "@/lib/url-safety"
 
 const CATEGORIES = ["General", "HR", "Sales", "Tech", "Client Ops", "Finance", "Marketing", "Operations", "Other"] as const
 
@@ -55,7 +56,11 @@ function renderMarkdown(md: string): string {
         .replace(/\*(.*?)\*/g, '<em>$1</em>')
         .replace(/`([^`]+)`/g, '<code class="bg-slate-100 dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 px-1.5 py-0.5 rounded text-sm font-mono">$1</code>')
         .replace(/```[\w]*\n?([\s\S]*?)```/g, '<pre class="bg-slate-100 dark:bg-slate-800 rounded-lg p-4 my-4 overflow-x-auto text-sm font-mono whitespace-pre">$1</pre>')
-        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" class="text-emerald-700 dark:text-emerald-400 underline hover:no-underline">$1</a>')
+        .replace(
+            /\[([^\]]+)\]\(([^)]+)\)/g,
+            (_match, text: string, url: string) =>
+                `<a href="${sanitizeUrl(url)}" target="_blank" rel="noopener noreferrer" class="text-emerald-700 dark:text-emerald-400 underline hover:no-underline">${text}</a>`
+        )
         .replace(/^---$/gm, '<hr class="border-slate-200 dark:border-slate-800 my-4" />')
         .replace(/^[-*] (.+)$/gm, '<li class="ml-4 list-disc list-outside">$1</li>')
         .replace(/^\d+\. (.+)$/gm, '<li class="ml-4 list-decimal list-outside">$1</li>')
@@ -495,7 +500,7 @@ export function VASOPs() {
                             {form.links.map((link, idx) => (
                                 <div key={idx} className="flex items-center gap-2 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800">
                                     <ExternalLink className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400 shrink-0" />
-                                    <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-sm text-emerald-700 dark:text-emerald-400 hover:underline flex-1 truncate">{link.title || link.url}</a>
+                                    <a href={sanitizeUrl(link.url)} target="_blank" rel="noopener noreferrer" className="text-sm text-emerald-700 dark:text-emerald-400 hover:underline flex-1 truncate">{link.title || link.url}</a>
                                     <button onClick={() => removeLink(idx)} className="text-slate-500 hover:text-rose-600 transition-colors">
                                         <X className="w-3.5 h-3.5" />
                                     </button>
@@ -593,7 +598,7 @@ export function VASOPs() {
                                 {(selectedSOP.links as SOPLink[]).map((link, i) => (
                                     <a
                                         key={i}
-                                        href={link.url}
+                                        href={sanitizeUrl(link.url)}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="flex items-center gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/30 border border-slate-200 dark:border-slate-800 hover:border-emerald-400 transition-colors group/link"

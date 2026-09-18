@@ -1,5 +1,6 @@
 "use client"
 
+import { sanitizeUrl } from "@/lib/url-safety"
 import { useState, useMemo } from "react"
 import useSWR from "swr"
 import { Plus, Video, MapPin, User, Clock, Phone, CalendarDays, Edit2, Trash2, Search, Link2, Users } from "lucide-react"
@@ -263,7 +264,7 @@ export function MeetingsView() {
 
                                                 {(meeting as any).meeting_link && (
                                                     <a
-                                                        href={(meeting as any).meeting_link}
+                                                        href={sanitizeUrl((meeting as any).meeting_link)}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 rounded-md hover:underline"

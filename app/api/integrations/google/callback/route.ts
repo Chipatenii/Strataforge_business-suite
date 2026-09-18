@@ -2,7 +2,8 @@ import { createAdminClient } from "@/lib/supabase/admin"
 import { encryptSecret } from "@/lib/crypto"
 import { exchangeCodeForTokens, getUserEmail } from "@/lib/google/drive"
 import { NextRequest, NextResponse } from "next/server"
-import crypto from "crypto"
+import { verifyOAuthState } from "@/lib/oauth-state"
+import { scrub } from "@/lib/api-errors"
 
 // GET /api/integrations/google/callback — receives Google's redirect
 export async function GET(request: NextRequest) {
@@ -19,15 +20,13 @@ export async function GET(request: NextRequest) {
         return NextResponse.redirect(`${base}/files?drive_error=missing_code`)
     }
 
-    // Verify state (HMAC of admin user id)
-    const [payload, signature] = state.split(".")
-    if (!payload || !signature) {
-        return NextResponse.redirect(`${base}/files?drive_error=bad_state`)
-    }
-    const userId = Buffer.from(payload, "base64url").toString("utf8")
-    const secret = process.env.SUPABASE_SERVICE_ROLE_KEY || "fallback"
-    const expected = crypto.createHmac("sha256", secret).update(userId).digest("base64url")
-    if (expected !== signature) {
+    // Verify the signature in constant time, then the expiry. A replayed or
+    // tampered state is rejected before any token exchange happens.
+    let userId: string
+    try {
+        userId = verifyOAuthState(state)
+    } catch (stateErr) {
+        console.error("[oauth callback] state rejected:", scrub(stateErr))
         return NextResponse.redirect(`${base}/files?drive_error=state_mismatch`)
     }
 
