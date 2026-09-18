@@ -84,6 +84,36 @@ function grepAll(files, regex) {
     return files.flatMap((f) => grepFile(f, regex))
 }
 
+/**
+ * Strip comments and string literals before matching.
+ *
+ * Needed because a check that greps for a term matches the prose that
+ * *describes* the missing feature as readily as an implementation of it. Both
+ * of this file's early false passes were that mistake: C5A-STATUTORY matched
+ * the ledger account names "PAYE Payable" seeded by scripts/042, and
+ * C2-VSDC-CLIENT matched lib/crypto.ts quoting Compliance.md's own phrase
+ * "no credentials, ZRA keys, or VSDC keys in source control".
+ *
+ * An audit that passes because someone wrote a good comment is worse than no
+ * audit, so structural checks look at code only.
+ */
+function grepCode(files, regex) {
+    return files.flatMap((file) => {
+        const stripped = read(file)
+            .replace(/\/\*[\s\S]*?\*\//g, "")   // block comments
+            .replace(/(^|[^:])\/\/.*$/gm, "$1") // line comments, sparing http://
+            .replace(/"(?:[^"\\]|\\.)*"/g, '""') // double-quoted strings
+            .replace(/'(?:[^'\\]|\\.)*'/g, "''") // single-quoted strings
+            .replace(/`(?:[^`\\]|\\.)*`/g, "``") // template literals
+        const hits = []
+        const lines = stripped.split(/\r?\n/)
+        for (let i = 0; i < lines.length; i++) {
+            if (regex.test(lines[i])) hits.push(`${rel(file)}:${i + 1}`)
+        }
+        return hits
+    })
+}
+
 function report(id, section, severity, title, detail, evidence) {
     findings.push({ id, section, severity, title, detail, evidence })
 }
@@ -96,9 +126,16 @@ function checkFiscalisation() {
     // A real integration needs: a VSDC client, persisted Mark ID + QR, and a
     // durable outbox. `tpin` as a client contact field does not count, so the
     // probe looks for the transmission surface, not the word.
-    const clientHits = grepAll(sourceFiles, /vsdc|selectInitInfo|dvcSrlNo|bhfId|sendInvoice|trnsSalesSave/i)
-    const markHits = grepAll([...sourceFiles, ...sqlFiles], /\bmark_?id\b|\bqr_?code\b|receipt_signature/i)
-    const outboxHits = grepAll([...sourceFiles, ...sqlFiles], /fiscal_outbox|fiscal_queue|fiscalisation_queue/i)
+    // Code only: a comment naming the VSDC is not a client for it.
+    const clientHits = grepCode(sourceFiles, /selectInitInfo|dvcSrlNo|bhfId|trnsSalesSave|vsdcClient/)
+    const markHits = [
+        ...grepCode(sourceFiles, /\bmark_?id\b|receipt_signature/i),
+        ...grepAll(sqlFiles, /\bmark_?id\b|receipt_signature/i),
+    ]
+    const outboxHits = [
+        ...grepCode(sourceFiles, /fiscal_outbox|fiscal_queue/i),
+        ...grepAll(sqlFiles, /fiscal_outbox|fiscal_queue/i),
+    ]
 
     if (clientHits.length === 0) {
         report(
@@ -307,16 +344,34 @@ function checkDataSubjectRights() {
 
 function checkSecretsAtRest() {
     // "no credentials, ZRA keys, or VSDC keys in source control or plaintext columns"
-    const plaintextCols = sqlFiles.flatMap((f) =>
+    const credentialCols = sqlFiles.flatMap((f) =>
         grepFile(f, /\b(refresh_token|access_token|api_key|secret|private_key|password)\b\s+text/i)
     )
-    if (plaintextCols.length) {
+    if (credentialCols.length === 0) return
+
+    // A credential column is only a finding if nothing encrypts on the way in.
+    // The column type cannot change (ciphertext is still text), so the check
+    // has to look at the write path, not the schema.
+    const encryptsOnWrite = grepCode(sourceFiles, /encryptSecret\s*\(/)
+    const decryptsOnRead = grepCode(sourceFiles, /decryptSecret\s*\(|readSecret\s*\(/)
+
+    if (encryptsOnWrite.length === 0 || decryptsOnRead.length === 0) {
         report(
             "C3-SECRETS-PLAINTEXT", "3", "FAIL",
             "Credentials stored in plaintext database columns",
             "Compliance.md 3: secrets belong in a secrets manager, never in plaintext columns. These columns hold " +
             "live third-party credentials in clear text, readable by anything with the service-role key.",
-            plaintextCols
+            credentialCols
+        )
+    } else {
+        report(
+            "C3-SECRETS-KMS", "3", "WARN",
+            "Credentials encrypted with an environment key, not a secrets manager",
+            "The credential columns are encrypted at the application layer (lib/crypto.ts, AES-256-GCM) rather than " +
+            "held in clear text, so the database is no longer a single point of compromise. Compliance.md 3 asks for " +
+            "a secrets manager: the key still lives in the host environment and there is no rotation story beyond " +
+            "re-encrypting. The payload carries a version tag so a KMS-backed scheme can replace it without a flag day.",
+            [...credentialCols.slice(0, 2), ...encryptsOnWrite.slice(0, 2)]
         )
     }
 }

@@ -4,7 +4,46 @@ Generated from `npm run compliance` (`scripts/compliance-audit.mjs`), which chec
 the invariants in [Compliance.md](Compliance.md) mechanically. Run it before any
 backend PR; it exits non-zero while a FAIL remains.
 
-**Status as of the last run: 13 FAIL, 2 WARN.**
+**Status as of the last run: 9 FAIL, 3 WARN** (opened at 13 FAIL, 2 WARN).
+
+## Decisions on record
+
+Two architectural forks were put to Innocent Manda and answered. They are
+recorded here because the audit cannot infer intent, and because a later reader
+needs to know a gap is deferred by choice rather than missed.
+
+| Decision | Choice | Consequence |
+|---|---|---|
+| **Money representation** (C5-MONEY-FLOAT) | Defer to `BigDecimal` when the Java backend lands | The FAIL stays open, deliberately. `lib/money.ts` `roundMoney` remains the documented mitigation and bounds the error at whole ngwee. This is only safe while the Java migration is real and scheduled; if it slips, revisit, because the gap is a Compliance.md 5 invariant. |
+| **Tenant isolation** (C1-TENANT-SCHEMA / C1-TENANT-SCOPE) | RLS with JWT tenant context | The retrofit propagates the tenant claim per request and lets Postgres enforce, rather than scoping 53 routes by hand. Requires abandoning the service-role client for tenant data. `scripts/056` was a prerequisite: the `project_members` policy recursion made RLS-backed reads of `projects` fail outright for every role. |
+
+## Closed since the first run
+
+| ID | How |
+|---|---|
+| `C5-RATES-CONFIG` | `scripts/057_statutory_rates.sql` plus `lib/statutory/rates.ts`. Effective-dated, date-aware, ships empty. |
+| `C5A-STATUTORY` | `lib/statutory/payroll.ts`. Progressive PAYE, NAPSA ceiling, employee/employer split, auditable derivation. Fails closed with no rates. |
+| `C3-ERROR-LEAK` | `lib/api-errors.ts`. 56 sites now return a chosen message and log through `scrub()`. |
+| `C3-SECRETS-PLAINTEXT` | `lib/crypto.ts`, AES-256-GCM. Downgraded to `C3-SECRETS-KMS` (WARN): encrypted, but with an environment key rather than a managed KMS. |
+| RLS owner parity | `scripts/055`. 65 policies across 35 tables. Owner went from 0 to 3 invoices, 0 to 3 payments, 0 to 94 time logs. |
+| `project_members` recursion | `scripts/056`. `SELECT` on `projects` raised 42P17 for every authenticated role. |
+
+## Two false passes this audit caught in itself
+
+Recorded because they are the characteristic failure of a grep-based gate, and
+the fix generalises: **structural checks must read code, never prose.**
+
+1. `C5A-STATUTORY` passed on its first run by matching the ledger account names
+   `PAYE Payable` and `NAPSA Payable` seeded in `scripts/042`. An account to
+   post a figure to is not a calculation of one. Fixed by scanning application
+   code only.
+2. `C2-VSDC-CLIENT` passed after `lib/crypto.ts` was added, because that file's
+   doc comment quotes Compliance.md's own phrase "no credentials, ZRA keys, or
+   VSDC keys in source control". Fixed with `grepCode`, which strips comments
+   and string literals before matching.
+
+An audit that passes because someone wrote a good comment is worse than no
+audit. Any new check must use `grepCode` for structural questions.
 
 This file is the honest register of what is not yet true. Compliance.md says it
 is the source of truth for the target state; this file is the source of truth
