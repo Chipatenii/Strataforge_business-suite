@@ -1,11 +1,34 @@
 import { createAdminClient } from "@/lib/supabase/admin"
+import { createClient } from "@/lib/supabase/server"
+import { hasPermission } from "@/lib/permissions"
+import type { UserProfile } from "@/lib/types"
 import { NextResponse } from "next/server"
 
 export const dynamic = "force-dynamic" // Prevent caching
 
+// GET /api/team/stats — company-wide leaderboard: hours worked and earnings
+// (hourly_rate x hours) per member.
+//
+// This route had NO authentication. Middleware excludes /api/ from its
+// redirect (see middleware.ts), so every employee's name, hours and pay was
+// readable by anyone on the internet with a single unauthenticated GET.
+//
+// Gated on `time_logs:read_all` because that is exactly what this returns:
+// every member's time. That permission is held by owner, admin and
+// book_keeper, which matches who renders the admin dashboard that calls it
+// (components/admin-dashboard.tsx:97).
 export async function GET() {
   try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+
     const admin = await createAdminClient()
+    const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single()
+
+    if (!hasPermission(profile?.role as UserProfile["role"] | undefined, "time_logs:read_all")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
 
     // Fetch all profiles
     const { data: members, error: membersError } = await admin.from("profiles").select("id, full_name, hourly_rate")

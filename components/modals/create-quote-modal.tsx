@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import useSWR from "swr"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { NumericInput } from "@/components/ui/numeric-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -61,12 +62,17 @@ export function CreateQuoteModal({ open, onOpenChange, onSuccess, initialData }:
                 setClientId(initialData.client_id || "")
                 setCurrency(initialData.currency || "ZMW")
                 setQuoteNumber(initialData.quote_number || "")
+                setQuoteDate(initialData.created_at ? new Date(initialData.created_at).toISOString().split('T')[0] : new Date().toISOString().split('T')[0])
                 setValidUntil(initialData.valid_until ? initialData.valid_until.split('T')[0] : "")
                 setDiscountRate(initialData.discount_rate || 0)
                 setAdjustment(initialData.adjustment || 0)
                 setNotes(initialData.notes || "")
                 setTerms(initialData.terms || "")
-                if (initialData.items && Array.isArray(initialData.items)) {
+                // Unconditional: guarding this on the array being non-empty
+                // left the previous quote's line items in state. This modal is
+                // permanently mounted in quotes-view.tsx, so that state
+                // survives close/reopen and would be saved onto the new record.
+                if (initialData.items && Array.isArray(initialData.items) && initialData.items.length > 0) {
                     setItems(initialData.items.map((i: QuoteItem) => ({
                         id: i.id || Math.random().toString(),
                         description: i.description,
@@ -74,11 +80,19 @@ export function CreateQuoteModal({ open, onOpenChange, onSuccess, initialData }:
                         unit_price: i.unit_price,
                         tax_rate: i.tax_rate || 0
                     })))
+                } else {
+                    setItems([{ id: '1', description: '', quantity: 1, unit_price: 0, tax_rate: APP_CONFIG.FINANCE.DEFAULT_TAX_RATE }])
                 }
                 setPreviewNumber("")
             } else {
                 setClientId("")
                 setQuoteNumber("")
+                // currency / quoteDate / validUntil were missing from this
+                // reset, so "New Quote" inherited the previously edited quote's
+                // currency and expiry date.
+                setCurrency("ZMW")
+                setQuoteDate(new Date().toISOString().split('T')[0])
+                setValidUntil("")
                 setDiscountRate(0)
                 setAdjustment(0)
                 setNotes("")
@@ -288,8 +302,8 @@ export function CreateQuoteModal({ open, onOpenChange, onSuccess, initialData }:
                                 <div>
                                     <Label>Discount (%)</Label>
                                     <div className="mt-1 relative">
-                                        <Input type="number" min="0" max="100" className={`${INPUT_CLS} pr-16`}
-                                            value={discountRate} onChange={(e) => setDiscountRate(parseFloat(e.target.value) || 0)} />
+                                        <NumericInput className={`${INPUT_CLS} pr-16`}
+                                            value={discountRate} onValueChange={setDiscountRate} />
                                         {discountAmount > 0 && (
                                             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-rose-600 font-medium font-mono">
                                                 −{fmt(discountAmount)}
@@ -299,9 +313,9 @@ export function CreateQuoteModal({ open, onOpenChange, onSuccess, initialData }:
                                 </div>
                                 <div>
                                     <Label>Adjustment</Label>
-                                    <Input type="number" className={`mt-1 ${INPUT_CLS}`}
-                                        value={adjustment} placeholder="e.g. +/-50"
-                                        onChange={(e) => setAdjustment(parseFloat(e.target.value) || 0)} />
+                                    <NumericInput className={`mt-1 ${INPUT_CLS}`}
+                                        value={adjustment} placeholder="e.g. +/-50" allowNegative
+                                        onValueChange={setAdjustment} />
                                 </div>
                             </div>
                         </section>

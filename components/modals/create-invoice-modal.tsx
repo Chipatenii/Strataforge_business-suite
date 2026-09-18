@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import useSWR from "swr"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { NumericInput } from "@/components/ui/numeric-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
@@ -69,6 +70,13 @@ export function CreateInvoiceModal({ open, onOpenChange, onSuccess, invoiceToEdi
                 setAdjustment(invoiceToEdit.adjustment || 0)
                 setCustomerNotes(invoiceToEdit.customer_notes || "")
                 setTerms(invoiceToEdit.terms || "")
+                // The reset must be unconditional. Guarding it on
+                // `items.length > 0` left the PREVIOUS record's line items in
+                // state whenever the invoice being opened had none (legacy
+                // flat-amount invoices). This modal is permanently mounted in
+                // va-finance.tsx, so that state survives close/reopen: editing
+                // invoice A then opening legacy invoice B showed A's lines and
+                // A's total, and saving overwrote B with them.
                 if (invoiceToEdit.items && invoiceToEdit.items.length > 0) {
                     setItems(invoiceToEdit.items.map(item => ({
                         id: item.id || Math.random().toString(),
@@ -77,6 +85,8 @@ export function CreateInvoiceModal({ open, onOpenChange, onSuccess, invoiceToEdi
                         unit_price: item.unit_price,
                         tax_rate: item.tax_rate || 0
                     })))
+                } else {
+                    setItems([{ id: '1', description: '', quantity: 1, unit_price: 0, tax_rate: APP_CONFIG.FINANCE.DEFAULT_TAX_RATE }])
                 }
                 setPreviewNumber("")
             } else {
@@ -317,13 +327,10 @@ export function CreateInvoiceModal({ open, onOpenChange, onSuccess, invoiceToEdi
                                 <div>
                                     <Label>Discount (%)</Label>
                                     <div className="mt-1 relative">
-                                        <Input
-                                            type="number"
-                                            min="0"
-                                            max="100"
+                                        <NumericInput
                                             className={`${INPUT_CLS} pr-16`}
                                             value={discountRate}
-                                            onChange={(e) => setDiscountRate(parseFloat(e.target.value) || 0)}
+                                            onValueChange={setDiscountRate}
                                         />
                                         {discountAmount > 0 && (
                                             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-rose-600 font-medium font-mono">
@@ -334,12 +341,12 @@ export function CreateInvoiceModal({ open, onOpenChange, onSuccess, invoiceToEdi
                                 </div>
                                 <div>
                                     <Label>Adjustment</Label>
-                                    <Input
-                                        type="number"
+                                    <NumericInput
                                         className={`mt-1 ${INPUT_CLS}`}
                                         value={adjustment}
                                         placeholder="e.g. +/-50"
-                                        onChange={(e) => setAdjustment(parseFloat(e.target.value) || 0)}
+                                        allowNegative
+                                        onValueChange={setAdjustment}
                                     />
                                 </div>
                             </div>

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react"
 import useSWR from "swr"
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { NumericInput } from "@/components/ui/numeric-input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { FileText, CreditCard, StickyNote, Trash2, Download } from "lucide-react"
@@ -209,13 +210,10 @@ export function CreateReceiptModal({ open, onOpenChange, onSuccess, initialData 
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div>
                                         <Label>Amount Received <span className="text-rose-600">*</span></Label>
-                                        <Input
-                                            type="number"
-                                            min="0"
-                                            step="0.01"
+                                        <NumericInput
                                             className={`mt-1 font-mono ${INPUT_CLS}`}
                                             value={amount}
-                                            onChange={(e) => setAmount(parseFloat(e.target.value) || 0)}
+                                            onValueChange={setAmount}
                                             required
                                         />
                                         {selectedInvoice && amount < invoiceBalance && amount > 0 && (

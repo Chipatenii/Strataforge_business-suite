@@ -1,5 +1,5 @@
 import { Label } from "@/components/ui/label"
-import { Input } from "@/components/ui/input"
+import { NumericInput } from "@/components/ui/numeric-input"
 import { Textarea } from "@/components/ui/textarea"
 import { Plus, Trash2, ChevronUp, ChevronDown } from "lucide-react"
 
@@ -95,18 +95,18 @@ export function LineItemsTable({ items, setItems, currency, fmt, defaultTaxRate 
                         <div className="grid grid-cols-3 gap-2">
                             <div>
                                 <Label className="text-xs text-slate-500 dark:text-slate-400">Qty</Label>
-                                <Input type="number" min="0" className={`mt-1 h-11 text-right font-mono ${inputCls}`}
-                                    value={item.quantity} onChange={(e) => updateItem(item.id, 'quantity', parseFloat(e.target.value) || 0)} />
+                                <NumericInput className={`mt-1 h-11 text-right font-mono ${inputCls}`}
+                                    value={item.quantity} onValueChange={(v) => updateItem(item.id, 'quantity', v)} />
                             </div>
                             <div>
                                 <Label className="text-xs text-slate-500 dark:text-slate-400">Rate</Label>
-                                <Input type="number" min="0" className={`mt-1 h-11 text-right font-mono ${inputCls}`}
-                                    value={item.unit_price} onChange={(e) => updateItem(item.id, 'unit_price', parseFloat(e.target.value) || 0)} />
+                                <NumericInput className={`mt-1 h-11 text-right font-mono ${inputCls}`}
+                                    value={item.unit_price} onValueChange={(v) => updateItem(item.id, 'unit_price', v)} />
                             </div>
                             <div>
                                 <Label className="text-xs text-slate-500 dark:text-slate-400">Tax %</Label>
-                                <Input type="number" min="0" className={`mt-1 h-11 text-right font-mono ${inputCls}`}
-                                    value={item.tax_rate} onChange={(e) => updateItem(item.id, 'tax_rate', parseFloat(e.target.value) || 0)} />
+                                <NumericInput className={`mt-1 h-11 text-right font-mono ${inputCls}`}
+                                    value={item.tax_rate} onValueChange={(v) => updateItem(item.id, 'tax_rate', v)} />
                             </div>
                         </div>
                         <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-800 text-sm">
@@ -120,12 +120,12 @@ export function LineItemsTable({ items, setItems, currency, fmt, defaultTaxRate 
                         <Textarea placeholder="Item description" value={item.description}
                             onChange={(e) => updateItem(item.id, 'description', e.target.value)}
                             className={`resize-none min-h-[2.5rem] ${inputCls}`} rows={2} />
-                        <Input type="number" min="0" className={`text-right font-mono h-10 ${inputCls}`}
-                            value={item.quantity} onChange={(e) => updateItem(item.id, 'quantity', parseFloat(e.target.value) || 0)} />
-                        <Input type="number" min="0" className={`text-right font-mono h-10 ${inputCls}`}
-                            value={item.unit_price} onChange={(e) => updateItem(item.id, 'unit_price', parseFloat(e.target.value) || 0)} />
-                        <Input type="number" min="0" className={`text-right font-mono h-10 ${inputCls}`}
-                            value={item.tax_rate} onChange={(e) => updateItem(item.id, 'tax_rate', parseFloat(e.target.value) || 0)} />
+                        <NumericInput className={`text-right font-mono h-10 ${inputCls}`}
+                            value={item.quantity} onValueChange={(v) => updateItem(item.id, 'quantity', v)} />
+                        <NumericInput className={`text-right font-mono h-10 ${inputCls}`}
+                            value={item.unit_price} onValueChange={(v) => updateItem(item.id, 'unit_price', v)} />
+                        <NumericInput className={`text-right font-mono h-10 ${inputCls}`}
+                            value={item.tax_rate} onValueChange={(v) => updateItem(item.id, 'tax_rate', v)} />
                         <div className="flex flex-col items-center gap-0.5 pt-0.5">
                             <button type="button" onClick={() => moveItem(index, 'up')} disabled={index === 0}
                                 className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 disabled:opacity-25"><ChevronUp size={14} /></button>
