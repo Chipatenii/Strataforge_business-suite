@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin"
+import { encryptSecret } from "@/lib/crypto"
 import { exchangeCodeForTokens, getUserEmail } from "@/lib/google/drive"
 import { NextRequest, NextResponse } from "next/server"
 import crypto from "crypto"
@@ -46,8 +47,10 @@ export async function GET(request: NextRequest) {
                 {
                     provider: "google_drive",
                     account_email: email || null,
-                    refresh_token: tokens.refresh_token,
-                    access_token: tokens.access_token,
+                    // Encrypted at rest: these are long-lived bearer credentials
+                    // for the connected Drive account (Compliance.md 3).
+                    refresh_token: encryptSecret(tokens.refresh_token),
+                    access_token: encryptSecret(tokens.access_token),
                     expires_at: expiresAt,
                     connected_by: userId,
                     updated_at: new Date().toISOString(),

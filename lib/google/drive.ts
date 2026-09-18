@@ -1,3 +1,4 @@
+import { encryptSecret, readSecret } from "@/lib/crypto"
 import { createAdminClient } from "@/lib/supabase/admin"
 
 export const GOOGLE_SCOPES = [
@@ -90,21 +91,35 @@ export async function getAccessToken(): Promise<string> {
 
     if (error || !data) throw new Error("Google Drive is not connected")
 
+    // Tokens are encrypted at rest (lib/crypto.ts, migration 056). `readSecret`
+    // tolerates a legacy plaintext row so Drive keeps working if the app is
+    // deployed before the migration runs; such a row is re-encrypted on the
+    // next write below.
+    const storedRefresh = readSecret(data.refresh_token)
+    const storedAccess = readSecret(data.access_token)
+
+    if (!storedRefresh.value) throw new Error("Google Drive is not connected")
+
     const now = Date.now()
     const expiresAt = data.expires_at ? new Date(data.expires_at).getTime() : 0
 
-    // 60s buffer
-    if (data.access_token && expiresAt - 60_000 > now) {
-        return data.access_token
+    // 60s buffer. Only reuse the cached access token if it is already encrypted;
+    // a plaintext one is refreshed early so the row gets rewritten encrypted.
+    if (storedAccess.value && !storedAccess.needsMigration && expiresAt - 60_000 > now) {
+        return storedAccess.value
     }
 
-    const refreshed = await refreshAccessToken(data.refresh_token)
+    const refreshed = await refreshAccessToken(storedRefresh.value)
     const newExpiresAt = new Date(Date.now() + refreshed.expires_in * 1000).toISOString()
 
     await supabase
         .from("integration_credentials")
         .update({
-            access_token: refreshed.access_token,
+            access_token: encryptSecret(refreshed.access_token),
+            // Re-encrypt a legacy plaintext refresh token in place.
+            ...(storedRefresh.needsMigration
+                ? { refresh_token: encryptSecret(storedRefresh.value) }
+                : {}),
             expires_at: newExpiresAt,
             updated_at: new Date().toISOString(),
         })
